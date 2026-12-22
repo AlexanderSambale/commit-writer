@@ -122,30 +122,34 @@ function collectGroup(
   return errors;
 }
 
-// pairOwners: rename pair -> the set of input SHAs whose change list touches
-// either side of it.
-function pairOwners(input: CommitInfo[]): Array<{ pair: RenamePair; shas: string[] }> {
-  const out: Array<{ pair: RenamePair; shas: string[] }> = [];
-  for (const c of input) {
-    for (const ch of c.changes) {
-      if (!ch.oldPath) continue;
-      const pair = { oldPath: ch.oldPath, path: ch.path };
-      const hit = out.find((o) => o.pair.oldPath === pair.oldPath && o.pair.path === pair.path);
-      if (hit) hit.shas.push(c.sha);
-      else out.push({ pair, shas: [c.sha] });
-    }
-  }
-  return out;
+// carrierOf: the input commit that performs the rename.
+function carrierOf(input: CommitInfo[], pair: RenamePair): CommitInfo | undefined {
+  return input.find((c) =>
+    c.changes.some((ch) => ch.oldPath === pair.oldPath && ch.path === pair.path));
 }
 
-// tornPairs: rename pairs whose touching SHAs land in more than one group.
-function tornPairs(
-  input: CommitInfo[],
-  owner: Map<string, number>,
-): string[] {
+// pairGroups: the output groups that hold any input commit naming either path
+// of the pair (the rename commit names both).
+function pairGroups(input: CommitInfo[], owner: Map<string, number>, pair: RenamePair): Set<number> {
+  const groups = new Set<number>();
+  for (const c of input) {
+    const names = c.changes.some((ch) =>
+      ch.oldPath === pair.oldPath || ch.path === pair.path
+      || ch.oldPath === pair.path || ch.path === pair.oldPath);
+    if (!names) continue;
+    const g = owner.get(c.sha);
+    if (g !== undefined) groups.add(g);
+  }
+  return groups;
+}
+
+// renameTears: a rename is atomic with the edits to its two paths. The carrier
+// commit and every commit naming either path must land in one group.
+function renameTears(input: CommitInfo[], owner: Map<string, number>): string[] {
   const errors: string[] = [];
-  for (const { pair, shas } of pairOwners(input)) {
-    const groups = new Set(shas.map((s) => owner.get(s)).filter((i): i is number => i !== undefined));
+  for (const pair of renamesOf(input)) {
+    if (!carrierOf(input, pair)) continue;
+    const groups = pairGroups(input, owner, pair);
     if (groups.size > 1) {
       errors.push(`rename pair split across groups: ${pair.oldPath} -> ${pair.path} `
         + `(groups ${[...groups].sort((a, b) => a - b).join(', ')})`);
@@ -162,6 +166,6 @@ export function validatePlan(plan: SquashPlan, input: CommitInfo[]): string[] {
   for (const sha of shas) {
     if (!owner.has(sha)) errors.push(`missing SHA: ${sha.slice(0, 7)}`);
   }
-  errors.push(...tornPairs(input, owner));
-  return errors;
+  errors.push(...renameTears(input, owner));
+  return [...new Set(errors)];
 }
