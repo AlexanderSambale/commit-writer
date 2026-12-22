@@ -272,6 +272,8 @@ function main(): void {
     die(`internal error: ${branch} tree differs from ${endSha}`);
   }
 
+  git(['checkout', branch]);
+
   process.stdout.write(`branch: ${branch}\n`);
   for (const pair of pairs) process.stdout.write(`  ${pair}\n`);
   process.stdout.write(`verify: git diff ${endSha}..${branch} (must be empty)\n`);
