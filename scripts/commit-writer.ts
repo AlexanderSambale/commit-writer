@@ -69,7 +69,7 @@ const die = (msg: string, code = 1): never => {
 };
 const usage = (): never =>
   die(
-    'usage: commit-writer.ts --model <pattern> [--thinking <level>] <START> [END]',
+    'usage: commit-writer.ts --model <pattern> [--thinking <level>] [--verbose] <START> [END]',
     2,
   );
 
@@ -97,6 +97,7 @@ function main(): void {
   // --- args ---
   let model = '';
   let thinking = '';
+  let verbose = false;
   let start = '';
   let end = '';
   const argv = process.argv.slice(2);
@@ -107,6 +108,8 @@ function main(): void {
       if (value === undefined) die(`${a} needs a value`);
       if (a === '--model') model = value;
       else thinking = value;
+    } else if (a === '-v' || a === '--verbose') {
+      verbose = true;
     } else if (a === '-h' || a === '--help') {
       usage();
     } else if (a.startsWith('--')) {
@@ -220,6 +223,11 @@ function main(): void {
         break;
       }
       errors = lint.errors;
+      if (verbose) {
+        process.stderr.write(
+          `commit-writer: ${c} candidate message:\n${msg}\nlint errors:\n${errors}`,
+        );
+      }
       if (round === maxRounds) {
         die(`commit ${c} failed lint after ${maxRounds} rounds:\n${errors}`);
       }
