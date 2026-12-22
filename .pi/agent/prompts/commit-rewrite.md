@@ -14,7 +14,7 @@ Rewrite the commit message for commit `$1`.
 
 One header line, then optionally a blank line and a body:
 
-    type(scope)?: :gitmoji: subject
+    type(scope)!: :gitmoji: subject
 
 ## Rules
 
