@@ -15,6 +15,11 @@ type ParsedCommit = {
   notes?: Array<{ title?: string; text?: string }>;
 };
 
+// COMMIT_LINT_NO_GITMOJI=1 disables only the header gitmoji check; used before
+// gitmoji-insert.ts runs, so the repair loop does not chase an absent emoji.
+const NO_GITMOJI = typeof process !== 'undefined'
+  && process.env?.COMMIT_LINT_NO_GITMOJI === '1';
+
 const BREAKING_FOOTER = /^BREAKING[ -]CHANGE\b/;
 
 function hasBreakingFooter(parsed: ParsedCommit): boolean {
@@ -38,6 +43,7 @@ export default {
     {
       rules: {
         'gitmoji-shape': (parsed: ParsedCommit): [boolean, string] => {
+          if (NO_GITMOJI) return [true, ''];
           const header = String(parsed.header ?? '').trim();
           if (HEADER.test(header)) return [true, ''];
           return [
