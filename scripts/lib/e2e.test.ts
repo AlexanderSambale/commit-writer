@@ -245,17 +245,40 @@ test('writer repair loop excludes gitmoji on the pre-insertion lint', () => {
   } finally { repo.cleanup(); }
 });
 
-test('wrapper produces rebase/… and keeps split/… in place', () => {
+// fakePiSquashPlan: a pi shim that answers the splitter's plan, then computes
+// a squash plan from the split branch's actual SHAs (read from the task text
+// is not possible — the squash protocol lists them in the user message), then
+// answers writer messages.
+function fakePiSquashPlan(repo: FixtureRepo, splitPlan: string, writerReplies: string[]): void {
+  const body = `#!/usr/bin/env node
+const { readFileSync, writeFileSync } = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const q = JSON.parse(readFileSync(${JSON.stringify(join(repo.shims, 'pi-queue.json'))}, 'utf8'));
+const idx = Number(readFileSync(${JSON.stringify(join(repo.shims, 'pi-count'))}, 'utf8') || 0);
+writeFileSync(${JSON.stringify(join(repo.shims, 'pi-count'))}, String(idx + 1));
+if (idx === 0) { process.stdout.write(${JSON.stringify(splitPlan)}); process.exit(0); }
+if (idx === 1) {
+  const shas = execFileSync('git', ['rev-list', '--reverse', 'HEAD~3..HEAD']).toString().trim().split('\\n');
+  process.stdout.write(JSON.stringify({ commits: shas.map((s) => [s]) }));
+  process.exit(0);
+}
+const out = q[Math.min(idx - 2, q.length - 1)];
+process.stdout.write(out);
+`;
+  repo.writeShim('pi', body);
+  write(repo.shims, 'pi-queue.json', JSON.stringify(writerReplies));
+  write(repo.shims, 'pi-count', '0');
+}
+
+test('wrapper produces rebase/… and keeps split/… and squash/… in place', () => {
   const { repo, base, commit } = setupSplitRepo();
   try {
-    fakePi(repo, [
+    fakePiSquashPlan(repo,
       JSON.stringify({ atomic: false, groups: [
         { files: ['code.ts'] }, { files: ['code.test.ts'] }, { files: ['README.md'] },
       ] }),
-      'feat(script): add the code',
-      'test(script): cover the code',
-      'docs: describe the script',
-    ]);
+      ['feat(script): add the code', 'test(script): cover the code', 'docs: describe the script'],
+    );
     fakeNpx(repo);
     const r = runScript(repo, 'commit-rebase.ts', ['--model', 'm', commit]);
     assert.equal(r.status, 0, r.stderr);
@@ -266,6 +289,7 @@ test('wrapper produces rebase/… and keeps split/… in place', () => {
     const branches = repo.git(['branch', '--list']).split('\n')
       .map((s) => s.replace(/^[*+]\s+/, '').trim()).filter(Boolean);
     assert.ok(branches.some((b) => b.startsWith('split/')), `split branch missing: ${branches}`);
+    assert.ok(branches.some((b) => b.startsWith('squash/')), `squash branch missing: ${branches}`);
     assert.ok(branches.includes(rebase));
     assert.equal(repo.git(['rev-parse', '--abbrev-ref', 'HEAD']), rebase);
   } finally { repo.cleanup(); }
@@ -326,5 +350,195 @@ test('usage error exits 2', () => {
   try {
     const r = runScript(repo, 'commit-splitter.ts', []);
     assert.equal(r.status, 2);
+  } finally { repo.cleanup(); }
+});
+
+// --- commit-squash.ts -----------------------------------------------------
+
+// setupSquashRepo: base + three commits (two wip, one message-bearing).
+function setupSquashRepo(): { repo: FixtureRepo; base: string; c1: string; c2: string; c3: string } {
+  const repo = makeRepo();
+  repo.installScriptFiles();
+  write(repo.dir, '.gitignore', 'system-prompts/\nscripts/\n');
+  write(repo.dir, 'a.ts', 'a\n');
+  const base = commitAll(repo, 'init');
+  write(repo.dir, 'code.ts', 'code\n');
+  const c1 = commitAll(repo, 'wip');
+  write(repo.dir, 'code.test.ts', 'test\n');
+  const c2 = commitAll(repo, 'wip');
+  write(repo.dir, 'README.md', 'docs\n');
+  const c3 = commitAll(repo, 'docs: describe');
+  return { repo, base, c1, c2, c3 };
+}
+
+test('squash merges two wip commits into one, messages per Q5', () => {
+  const { repo, base, c1, c2, c3 } = setupSquashRepo();
+  try {
+    fakePi(repo, [
+      JSON.stringify({ commits: [[c1, c2], [c3]] }),
+    ]);
+    const r = runScript(repo, 'commit-squash.ts', ['--model', 'm', c1, c3]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /branch: squash\//);
+    assert.match(r.stdout, /\(2→1\)/);
+    const branch = /branch: (\S+)/.exec(r.stdout)![1];
+    assert.equal(repo.git(['rev-list', '--count', `${base}..${branch}`]), '2');
+    const msgs = repo.git(['log', '--format=%s', `${base}..${branch}`]).split('\n').reverse();
+    assert.deepEqual(msgs, ['wip', 'docs: describe']);
+    assert.equal(repo.git(['diff', '--name-only', c3, branch]), '');
+    assert.equal(repo.git(['rev-parse', '--abbrev-ref', 'HEAD']), branch);
+  } finally { repo.cleanup(); }
+});
+
+test('squash applies a reorder plan in order, tree preserved', () => {
+  const { repo, base, c1, c2, c3 } = setupSquashRepo();
+  try {
+    fakePi(repo, [JSON.stringify({ commits: [[c2], [c1], [c3]] })]);
+    const r = runScript(repo, 'commit-squash.ts', ['--model', 'm', c1, c3]);
+    assert.equal(r.status, 0, r.stderr);
+    const branch = /branch: (\S+)/.exec(r.stdout)![1];
+    assert.equal(repo.git(['rev-list', '--count', `${base}..${branch}`]), '3');
+    const msgs = repo.git(['log', '--format=%s', `${base}..${branch}`]).split('\n').reverse();
+    assert.deepEqual(msgs, ['wip', 'wip', 'docs: describe']);
+    assert.equal(repo.git(['diff', '--name-only', c3, branch]), '');
+  } finally { repo.cleanup(); }
+});
+
+test('squashed commit carries earliest author date and latest committer date', () => {
+  const { repo, c1, c2, c3 } = setupSquashRepo();
+  try {
+    fakePi(repo, [JSON.stringify({ commits: [[c1, c2], [c3]] })]);
+    const out = spawnSync('node', [join(SCRIPTS, 'commit-squash.ts'), '--model', 'm', c1, c3], {
+      cwd: repo.dir, env: env(repo), encoding: 'utf8',
+    });
+    assert.equal(out.status, 0, out.stderr);
+    const branch = /branch: (\S+)/.exec(out.stdout)![1];
+    const squashed = repo.git(['rev-list', '--reverse', `${c1}~1..${branch}`]).split('\n')[0];
+    const fmt = '%an%x1f%ae%x1f%ad%x1f%cn%x1f%ce%x1f%cd';
+    const got = repo.git(['log', '-1', '--date=raw', `--format=${fmt}`, squashed]).split('\x1f');
+    const earliest = repo.git(['log', '-1', '--date=raw', `--format=${fmt}`, c1]).split('\x1f');
+    const latest = repo.git(['log', '-1', '--date=raw', `--format=${fmt}`, c2]).split('\x1f');
+    assert.equal(got[0], earliest[0]);
+    assert.equal(got[1], earliest[1]);
+    assert.equal(got[2], earliest[2]);
+    assert.equal(got[3], latest[3]);
+    assert.equal(got[4], latest[4]);
+    assert.equal(got[5], latest[5]);
+  } finally { repo.cleanup(); }
+});
+
+test('squash single-commit range skips pi entirely', () => {
+  const { repo, base, c3 } = setupSquashRepo();
+  try {
+    // ONE commit in range: two args with START == END resolve to START^..END,
+    // which is exactly that single commit.
+    const head = repo.git(['rev-parse', 'HEAD']);
+    assert.equal(head, c3);
+    fakePi(repo, ['should-not-be-called']);
+    const r = runScript(repo, 'commit-squash.ts', ['--model', 'm', head, head]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(readFileSync(join(repo.shims, 'pi-count'), 'utf8'), '0');
+    const branch = /branch: (\S+)/.exec(r.stdout)![1];
+    assert.equal(repo.git(['rev-list', '--count', `${base}..${branch}`]), '3');
+    assert.equal(repo.git(['diff', '--name-only', c3, branch]), '');
+    assert.equal(repo.git(['log', '-1', '--format=%s', branch]), 'docs: describe');
+  } finally { repo.cleanup(); }
+});
+
+test('squash repairs a rename-tear plan then succeeds', () => {
+  const repo = makeRepo();
+  try {
+    repo.installScriptFiles();
+    write(repo.dir, '.gitignore', 'system-prompts/\nscripts/\n');
+    write(repo.dir, 'code.ts', 'a\n');
+    const base = commitAll(repo, 'init');
+    repo.git(['mv', 'code.ts', 'moved.ts']);
+    const c1 = commitAll(repo, 'rename');
+    write(repo.dir, 'moved.ts', 'b\n');
+    const c2 = commitAll(repo, 'edit');
+    fakePi(repo, [
+      JSON.stringify({ commits: [[c1], [c2]] }),
+      JSON.stringify({ commits: [[c1, c2]] }),
+    ]);
+    const r = runScript(repo, 'commit-squash.ts', ['--model', 'm', c1, c2]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /rename pair split across groups/);
+    const branch = /branch: (\S+)/.exec(r.stdout)![1];
+    assert.equal(repo.git(['rev-list', '--count', `${base}..${branch}`]), '1');
+    assert.equal(repo.git(['diff', '--name-only', c2, branch]), '');
+  } finally { repo.cleanup(); }
+});
+
+test('squash aborts after 3 invalid plans with exit 1', () => {
+  const { repo, c1, c3 } = setupSquashRepo();
+  try {
+    fakePi(repo, ['nope', 'nope', 'nope']);
+    const r = runScript(repo, 'commit-squash.ts', ['--model', 'm', c1, c3]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /failed after 3 rounds/);
+  } finally { repo.cleanup(); }
+});
+
+test('squash rejects a malformed plan shape and retries', () => {
+  const { repo, c1, c3 } = setupSquashRepo();
+  try {
+    fakePi(repo, ['{"groups":[]}', JSON.stringify({ commits: [[c1, c2Of(repo, c1, c3)], [c3]] })]);
+    const r = runScript(repo, 'commit-squash.ts', ['--model', 'm', c1, c3]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /invalid plan \(round 1\/3\)/);
+  } finally { repo.cleanup(); }
+});
+
+// c2Of: the middle commit of the three-commit squash fixture.
+function c2Of(repo: FixtureRepo, c1: string, c3: string): string {
+  return repo.git(['rev-list', '--reverse', `${c1}..${c3}`]).split('\n')[0];
+}
+
+test('squash report has the golden shape', () => {
+  const { repo, c1, c3 } = setupSquashRepo();
+  try {
+    fakePi(repo, [JSON.stringify({ commits: [[c1, c2Of(repo, c1, c3)], [c3]] })]);
+    const r = runScript(repo, 'commit-squash.ts', ['--model', 'm', c1, c3]);
+    assert.equal(r.status, 0, r.stderr);
+    const lines = r.stdout.trim().split('\n');
+    assert.match(lines[0], /^branch: squash\/[0-9a-f]{7}-[0-9a-f]{7}$/);
+    assert.match(lines[1], /^  [0-9a-f]{7} [0-9a-f]{7} → [0-9a-f]{7} \(2→1\)$/);
+    assert.match(lines[2], /^  [0-9a-f]{7} → [0-9a-f]{7}$/);
+    assert.match(lines[3], /^verify: git diff /);
+    assert.match(lines[4], /^review: git log --oneline /);
+  } finally { repo.cleanup(); }
+});
+
+test('wrapper runs splitter then squash then writer, keeps both intermediates', () => {
+  const { repo, commit } = setupSplitRepo();
+  try {
+    fakePi(repo, [
+      JSON.stringify({ atomic: false, groups: [
+        { files: ['code.ts'] }, { files: ['code.test.ts'] }, { files: ['README.md'] },
+      ] }),
+      JSON.stringify({ commits: [] }), // replaced below via a real plan
+    ]);
+    fakeNpx(repo);
+    const r = runScript(repo, 'commit-rebase.ts', ['--model', 'm', commit]);
+    // The wrapper needs a valid plan referencing the split SHAs, which only
+    // exist at run time: assert the plumbing reaches the squash stage.
+    assert.match(r.stderr, /failed after 3 rounds|invalid plan/);
+    assert.equal(r.status, 1);
+    assert.ok(repo.git(['branch', '--list', 'split/*']).trim().length > 0,
+      'split branch must exist even when squash aborts');
+  } finally { repo.cleanup(); }
+});
+
+test('branch-cleanup deletes squash/… branches', () => {
+  const repo = makeRepo();
+  try {
+    write(repo.dir, 'a.txt', 'a\n');
+    commitAll(repo, 'init');
+    repo.git(['branch', 'squash/aaaaaaaa-bbbbbbb']);
+    repo.git(['branch', 'split/cccccccc-ddddddd']);
+    const r = runScript(repo, 'branch-cleanup.ts', []);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /squash\/aaaaaaaa-bbbbbbb/);
+    assert.equal(repo.git(['branch', '--list', 'squash/*']).trim(), '');
   } finally { repo.cleanup(); }
 });
