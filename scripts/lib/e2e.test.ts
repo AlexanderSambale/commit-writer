@@ -150,14 +150,20 @@ test('splitter task line carries the markdown bucket hint', () => {
   const { repo, commit } = setupSplitRepo();
   try {
     repo.writeShim('pi', `#!/usr/bin/env node
-require('node:fs').appendFileSync(${JSON.stringify(join(repo.shims, 'pi-argv.jsonl'))},
-  JSON.stringify(process.argv.slice(2)) + '\\n');
+const { appendFileSync, readFileSync } = require('node:fs');
+// argv alone is not enough: the task text travels as @<tmpfile>, which the
+// runner deletes after the call — snapshot it while it still exists.
+const argv = process.argv.slice(2);
+const last = argv.at(-1) ?? '';
+const task = last.startsWith('@') ? readFileSync(last.slice(1), 'utf8') : last;
+appendFileSync(${JSON.stringify(join(repo.shims, 'pi-argv.jsonl'))},
+  JSON.stringify({ argv, task }) + '\\n');
 process.stdout.write(${JSON.stringify(JSON.stringify({ atomic: true }))});
 `);
     const r = runScript(repo, 'commit-splitter.ts', ['--model', 'm', commit]);
     assert.equal(r.status, 0, r.stderr);
     const raw = readFileSync(join(repo.shims, 'pi-argv.jsonl'), 'utf8');
-    const task = JSON.parse(raw.trim().split('\n')[0]).at(-1);
+    const { task } = JSON.parse(raw.trim().split('\n')[0]);
     const bucket = /Default buckets: .*?\. Repair context:/.exec(task)![0];
     assert.match(bucket, /group \d+: README\.md(;|\.|$)/);
     assert.doesNotMatch(bucket.split(';').find((s) => s.includes('README.md'))!, /code\./);
