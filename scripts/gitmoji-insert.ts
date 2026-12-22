@@ -5,10 +5,10 @@
 // Precedence:
 //   1. revert              -> :rewind: (hard override)
 //   2. breaking header (!) -> :boom:   (hard override)
-//   3. gitmoji already in the subject (the model or an earlier run chose one)
-//      -> kept when its total score >= GITMOJI_THRESHOLD, else re-scored
-//   4. weighted score: path clues + commit-message regex clues
-//      -> highest total wins when it reaches GITMOJI_THRESHOLD
+//   3. gitmoji already in the subject (model or earlier run):
+//      kept when its score clears GITMOJI_THRESHOLD; else re-scored
+//   4. weighted score: path clues + commit-message regex clues; highest total
+//      wins when it clears GITMOJI_THRESHOLD
 //   5. type default (the weak fallback)
 //
 // Path clues are contributions, not gates: a mixed diff (scripts + tests)
@@ -61,120 +61,82 @@ const TYPE_DEFAULTS: Record<string, string> = {
   revert: 'rewind',
 };
 
-// Minimum total score for a scored (non-default) pick; below it the type
-// default wins. Tuned so a single weak clue (a lone `scripts/` path, a lone
-// "config" word) cannot beat the default on its own.
+// Minimum total score for a scored pick; below it the type default wins.
+// Tuned so one weak clue alone (a bare `scripts/` path, a `*.json` file, an
+// "add ..." subject) cannot beat the default.
 export const GITMOJI_THRESHOLD = 5;
 
-// Within THRESHOLD_MARGIN of the top score, ties are broken by wildcard rank
-// (lower wins), then RULE order.
+// Within THRESHOLD_MARGIN of the top score, RULE order breaks the tie; generic
+// catch-alls and codes with no rule entry rank last.
 const THRESHOLD_MARGIN = 2;
 const WILDCARD_RANK = 20;
 
-type Clue = { code: string; weight: number; path?: RegExp; text?: RegExp };
-type Rule = { code: string; path?: RegExp; text?: RegExp; wildcard?: boolean };
+type Rule = {
+  code: string;
+  // Weight of a path hit, and of a message hit; 0 = clue not scored.
+  path: number;
+  text: number;
+  pathRe?: RegExp;
+  textRe?: RegExp;
+  wildcard?: boolean;
+};
 
-// Once-per-commit path clue weights (a file matching two patterns counts both).
-const PATH_CLUES: Clue[] = [
-  { code: 'see_no_evil', weight: 8, path: /(^|\/)\.gitignore$/ },
-  { code: 'page_facing_up', weight: 8, path: /(^|\/)(LICENSE|LICENCE|COPYING|NOTICE)(\.\w+)?$/ },
-  { code: 'closed_lock_with_key', weight: 9, path: /\.sops\.ya?ml$|\.pem$|\.key$|(^|\/)secrets?\/|(^|\/)\.env/ },
-  { code: 'card_file_box', weight: 9, path: /(^|\/)migrations?\// },
-  { code: 'camera_flash', weight: 8, path: /\.snap$|(^|\/)__snapshots__\// },
-  { code: 'pushpin', weight: 8, path: /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|Cargo\.lock|poetry\.lock|go\.sum|flake\.lock)$/ },
-  { code: 'bricks', weight: 8, path: /(^|\/)(Dockerfile[\w.-]*|compose\.ya?ml|docker-compose\.ya?ml|flake\.nix)$|\.tf$|(^|\/)(k8s|kubernetes|helm|terraform)\// },
-  { code: 'globe_with_meridians', weight: 8, path: /(^|\/)(i18n|l10n|locales)\/|\.pott?$/ },
-  { code: 'label', weight: 6, path: /\.d\.ts$|(^|\/)types\// },
-  { code: 'white_check_mark', weight: 7, path: /(^|\/)(__tests__|tests?)\/|\.(test|spec)\.[cm]?[jt]sx?$|_test\.py$|(^|\/)test_[\w]+\.py$/ },
-  { code: 'memo', weight: 6, path: /\.mdx?$/i },
-  { code: 'memo', weight: 7, path: /(^|\/)docs?\/|(^|\/)README/ },
-  // hammer: scripts/bin is a weak clue — a mixed diff that merely touches a
-  // script (plus docs/tests) must not be labeled as a script change.
-  { code: 'hammer', weight: 4, path: /(^|\/)(scripts|bin)\// },
-  // wrench: config files are weaker still — `docs/commit-scripts.md` matched
-  // `[^/]*config` before, and nearly every diff touches a *.json somewhere.
-  { code: 'wrench', weight: 3, path: /\.(json|ya?ml|toml|ini|cfg|conf|properties)$|(^|\/)[^/]*config[^/]*\.[a-z]+$/ },
-  { code: 'hammer', weight: 6, text: /(^|\/)(package\.json|Makefile|justfile)$/i },
-];
-
-// Message clues: hit when the commit subject is about the *work* the code
-// does, not which directory the diff touched. Scored on subject + body.
-const TEXT_CLUES: Clue[] = [
-  { code: 'construction_worker', weight: 6, text: /\b(ci|pipeline)\b|github[ -]actions?|workflow/ },
-  { code: 'green_heart', weight: 6, text: /\bfix(es|ed|ing)?\b[^\n]*\b(ci|build|pipeline|tests?)\b/ },
-  { code: 'globe_with_meridians', weight: 6, text: /\b(i18n|l10n|locale|translations?|translates?|localiz(e|ed|ing|ation))\b/i },
-  { code: 'label', weight: 5, text: /\b(types?|typings?|type\s+definitions?)\b/ },
-  { code: 'bricks', weight: 6, text: /\b(docker(ize|file|image)?|container|compose|deploy|deployment|infra(structure)?|kubernetes|k8s|helm|terraform)\b/i },
-  { code: 'white_check_mark', weight: 6, text: /\b(test|tests|testing|unit\s+test|spec|specs|coverage|assert(ion)?s?)\b/i },
-  { code: 'pushpin', weight: 5, text: /\b(bump|pin|lock|lockfile|upgrade|dependenc(y|ies)|version\s+bump)\b|\b(deps|dependencies)\b/i },
-  { code: 'card_file_box', weight: 6, text: /\b(migrat(e|ed|ing|ion|ions)|schema\s+migration)\b/i },
-  { code: 'memo', weight: 5, text: /\b(docs?|documentation|readme|document(ed|ing)?)\b/i },
-  { code: 'cleaning', weight: 5, text: /\b(clean(up)?|tidy|lint|format(ting)?|whitespace|rename|remove\s+dead|dead\s+code)\b/i },
-  { code: 'zap', weight: 6, text: /\b(perf(ormance)?|speed\s+up|optimi[sz]e|latency|faster|cache|caching)\b/i },
-  { code: 'bug', weight: 6, text: /\b(fix(es|ed|ing)?|bug|hotfix|crash|error|broken|regression)\b/i },
-  { code: 'art', weight: 5, text: /\b(style|formatting|whitespace|indent(ation)?)\b/i },
-  { code: 'recycle', weight: 5, text: /\b(refactor|restructure|simplif(y|ies|ied)|extract|inline|reorganize)\b/i },
-  { code: 'sparkles', weight: 4, text: /\b(add|adds|added|introduce|implement|feature|support)\b/i },
-  { code: 'hammer', weight: 4, text: /\b(script|scripts|tooling|tool|cli|bin|bootstrap)\b/i },
-];
-
-// Scored rules in RULE order (tie-break). `wildcard` rules are the generic
-// catch-alls — they win only with a clear margin. hammer/scripts is a weak
-// contributor, not a gate: a diff that also changes tests depends on the
-// weights, not on table position.
+// One scored table. Order = tie-break rank, strongest/most specific first;
+// generic catch-alls last. `hammer` (scripts/bin) is a weak contributor, not a
+// gate: a diff that also changes docs/tests accumulates their score too.
 const RULES: Rule[] = [
-  { code: 'see_no_evil', path: /(^|\/)\.gitignore$/ },
-  { code: 'page_facing_up', path: /(^|\/)(LICENSE|LICENCE|COPYING|NOTICE)(\.\w+)?$/ },
-  { code: 'closed_lock_with_key', path: /\.sops\.ya?ml$|\.pem$|\.key$|(^|\/)secrets?\/|(^|\/)\.env/ },
-  { code: 'card_file_box', path: /(^|\/)migrations?\//, text: /\b(migrat(e|ed|ing|ion|ions)|schema\s+migration)\b/i },
-  { code: 'camera_flash', path: /\.snap$|(^|\/)__snapshots__\// },
-  { code: 'construction_worker', path: /(^|\/)\.github\/workflows\//, text: /\b(ci|pipeline)\b|github[ -]actions?|workflow/ },
-  { code: 'green_heart', path: /(^|\/)\.github\/workflows\/|(^|\/)\.circleci\/|(^|\/)\.gitlab-ci\.ya?ml$/ },
-  { code: 'pushpin', path: /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|Cargo\.lock|poetry\.lock|go\.sum|flake\.lock)$/, text: /\b(bump|pin|lock|lockfile|upgrade|dependenc(y|ies)|version\s+bump)\b|\b(deps|dependencies)\b/i },
-  { code: 'bricks', path: /(^|\/)(Dockerfile[\w.-]*|compose\.ya?ml|docker-compose\.ya?ml|flake\.nix)$|\.tf$|(^|\/)(k8s|kubernetes|helm|terraform)\//, text: /\b(docker(ize|file|image)?|container|compose|deploy|deployment|infra(structure)?|kubernetes|k8s|helm|terraform)\b/i },
-  { code: 'globe_with_meridians', path: /(^|\/)(i18n|l10n|locales)\/|\.pott?$/, text: /\b(i18n|l10n|locale|translations?|translates?|localiz(e|ed|ing|ation))\b/i },
-  { code: 'label', path: /\.d\.ts$|(^|\/)types\//, text: /\b(types?|typings?|type\s+definitions?)\b/ },
-  { code: 'white_check_mark', path: /(^|\/)(__tests__|tests?)\/|\.(test|spec)\.[cm]?[jt]sx?$|_test\.py$|(^|\/)test_[\w]+\.py$/, text: /\b(test|tests|testing|unit\s+test|spec|specs|coverage|assert(ion)?s?)\b/i },
-  { code: 'memo', path: /\.mdx?$|(^|\/)docs?\/|(^|\/)README/i, text: /\b(docs?|documentation|readme|document(ed|ing)?)\b/i },
-  { code: 'hammer', path: /(^|\/)(scripts|bin)\//, text: /\b(script|scripts|tooling|tool|cli|bin|bootstrap)\b/i },
-  { code: 'wrench', path: /\.(json|ya?ml|toml|ini|cfg|conf|properties)$|(^|\/)[^/]*config[^/]*\.[a-z]+$/, wildcard: true },
+  { code: 'see_no_evil', path: 8, text: 0, pathRe: /(^|\/)\.gitignore$/ },
+  { code: 'page_facing_up', path: 8, text: 0, pathRe: /(^|\/)(LICENSE|LICENCE|COPYING|NOTICE)(\.\w+)?$/ },
+  { code: 'closed_lock_with_key', path: 9, text: 0, pathRe: /\.sops\.ya?ml$|\.pem$|\.key$|(^|\/)secrets?\/|(^|\/)\.env/ },
+  { code: 'card_file_box', path: 9, text: 6, pathRe: /(^|\/)migrations?\//, textRe: /\b(migrat(e|ed|ing|ion|ions)|schema\s+migration)\b/i },
+  { code: 'camera_flash', path: 8, text: 0, pathRe: /\.snap$|(^|\/)__snapshots__\// },
+  { code: 'construction_worker', path: 6, text: 6, pathRe: /(^|\/)\.github\/workflows\//, textRe: /\b(ci|pipeline)\b|github[ -]actions?|workflow/ },
+  { code: 'green_heart', path: 6, text: 6, pathRe: /(^|\/)\.github\/workflows\/|(^|\/)\.circleci\/|(^|\/)\.gitlab-ci\.ya?ml$/, textRe: /\b(fix(es|ed|ing)?|green)\b[^\n]*\b(ci|build|pipeline)\b/ },
+  { code: 'pushpin', path: 8, text: 5, pathRe: /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|Cargo\.lock|poetry\.lock|go\.sum|flake\.lock)$/, textRe: /\b(bump|pin|lock|lockfile|upgrade|dependenc(y|ies)|version\s+bump|deps)\b/i },
+  { code: 'bricks', path: 8, text: 6, pathRe: /(^|\/)(Dockerfile[\w.-]*|compose\.ya?ml|docker-compose\.ya?ml|flake\.nix)$|\.tf$|(^|\/)(k8s|kubernetes|helm|terraform)\//, textRe: /\b(docker(ize|file|image)?|container|compose|deploy|deployment|infra(structure)?|kubernetes|k8s|helm|terraform)\b/i },
+  { code: 'globe_with_meridians', path: 8, text: 6, pathRe: /(^|\/)(i18n|l10n|locales)\/|\.pott?$/, textRe: /\b(i18n|l10n|locale|translations?|translates?|localiz(e|ed|ing|ation))\b/i },
+  { code: 'label', path: 6, text: 5, pathRe: /\.d\.ts$|(^|\/)types\//, textRe: /\b(types?|typings?|type\s+definitions?)\b/ },
+  { code: 'white_check_mark', path: 7, text: 6, pathRe: /(^|\/)(__tests__|tests?)\/|\.(test|spec)\.[cm]?[jt]sx?$|_test\.py$|(^|\/)test_[\w]+\.py$/, textRe: /\b(test|tests|testing|unit\s+test|spec|specs|coverage|assert(ion)?s?)\b/i },
+  { code: 'memo', path: 6, text: 5, pathRe: /\.mdx?$|(^|\/)docs?\/|(^|\/)README/i, textRe: /\b(docs?|documentation|readme|document(ed|ing)?)\b/i },
+  { code: 'hammer', path: 3, text: 4, pathRe: /(^|\/)(scripts|bin)\//i, textRe: /\b(script|scripts|tooling|tool|cli|bin|bootstrap)\b/i },
+  { code: 'bug', path: 0, text: 6, textRe: /\b(fix(es|ed|ing)?|bug|hotfix|crash|error|broken|regression)\b/i },
+  { code: 'zap', path: 0, text: 6, textRe: /\b(perf(ormance)?|optimize|optimise|latency|throughput|speed\s*up|faster)\b/i },
+  { code: 'cleaning', path: 0, text: 5, textRe: /\b(clean(up)?|tidy|lint|format(ting)?|whitespace|dead\s+code)\b/i },
+  { code: 'wrench', path: 2, text: 0, pathRe: /\.(json|ya?ml|toml|ini|cfg|conf|properties)$|(^|\/)[^/]*config[^/]*\.[a-z]+$/, wildcard: true },
 ];
 
-const scoreOf = (rules: Rule[], subject: string, files: string[]): Map<string, number> => {
+// scoreOf: sum weights of every matching path and message clue.
+const scoreOf = (subject: string, files: string[]): Map<string, number> => {
   const scores = new Map<string, number>();
   const add = (code: string, w: number): void => {
-    scores.set(code, (scores.get(code) ?? 0) + w);
+    if (w > 0) scores.set(code, (scores.get(code) ?? 0) + w);
   };
-  for (const clue of PATH_CLUES) {
-    if (clue.path && files.some((f) => clue.path!.test(f))) add(clue.code, clue.weight);
-  }
-  for (const clue of TEXT_CLUES) {
-    if (clue.text && clue.text.test(subject)) add(clue.code, clue.weight);
-  }
-  for (const rule of rules) {
-    if (rule.path && files.some((f) => rule.path!.test(f))) add(rule.code, 1);
-    if (rule.text && rule.text.test(subject)) add(rule.code, 1);
+  for (const rule of RULES) {
+    if (rule.pathRe && files.some((f) => rule.pathRe!.test(f))) add(rule.code, rule.path);
+    if (rule.textRe && rule.textRe.test(subject)) add(rule.code, rule.text);
   }
   return scores;
 };
 
 // bestRule: highest score >= threshold; within THRESHOLD_MARGIN of the top,
-// wildcards yield, then RULE order decides. undefined = no scored winner.
+// RULE order decides (wildcards and unknown codes rank last).
 const bestRule = (scores: Map<string, number>): string | undefined => {
   const entries = [...scores.entries()].filter(([, s]) => s >= GITMOJI_THRESHOLD);
   if (entries.length === 0) return undefined;
   const top = Math.max(...entries.map(([, s]) => s));
   const near = entries.filter(([, s]) => top - s <= THRESHOLD_MARGIN);
   const rank = (code: string): number => {
-    const r = RULES.find((x) => x.code === code);
-    return r?.wildcard ? WILDCARD_RANK : RULES.indexOf(r!);
+    const i = RULES.findIndex((r) => r.code === code);
+    if (i < 0) return WILDCARD_RANK + 1; // scored without a rule entry
+    return RULES[i].wildcard ? WILDCARD_RANK : i;
   };
   near.sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]));
   return near[0][0];
 };
 
 // pickGitmoji: resolve the single gitmoji code for one commit (no colons).
-// `existing` is a :code: the message already carried, if any.
+// `message` is the full commit text (subject + body); `existing` is a :code:
+// the header already carried, if any.
 export function pickGitmoji(
   type: string,
   breaking: boolean,
@@ -184,12 +146,14 @@ export function pickGitmoji(
 ): string {
   if (type === 'revert') return 'rewind';
   if (breaking) return 'boom';
-  const scores = scoreOf(RULES, message, files);
+  const scores = scoreOf(message, files);
+  const winner = bestRule(scores);
   if (existing) {
     const total = scores.get(existing) ?? 0;
-    if (!RULES.some((r) => r.code === existing) || total >= GITMOJI_THRESHOLD) return existing;
+    // Keep a model-chosen code only when it clears the threshold; an
+    // unsupported `:zap:` on a plain feature falls back to the scored winner.
+    if (total >= GITMOJI_THRESHOLD) return existing;
   }
-  const winner = bestRule(scores);
   if (winner) return winner;
   // Unknown type: commitlint's type-enum rejects it; pick a neutral default.
   return TYPE_DEFAULTS[type] ?? 'sparkles';
