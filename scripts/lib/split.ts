@@ -99,66 +99,92 @@ function unitFor(units: SplitUnit[], path: string): SplitUnit | undefined {
   return units.find((u) => u.paths.includes(path));
 }
 
-// groupUnits: map a group's file list onto units; names either side of a
-// rename. A rename split across groups is reported here.
-function groupUnits(units: SplitUnit[], files: string[]): SplitUnit[] {
-  const out: SplitUnit[] = [];
-  for (const f of files) {
-    const u = unitFor(units, f);
-    if (u && !out.includes(u)) out.push(u);
+// collectUnits: walk the groups, recording each unit's owning group; returns
+// the duplicate / torn-rename / unknown-path errors found on the way.
+// Both sides of a rename pair in one group are fine (that is the intended
+// shape); naming the same path twice in one group is not.
+function collectUnits(
+  groups: SplitGroup[],
+  units: SplitUnit[],
+): { owner: Map<string, number>; errors: string[] } {
+  const owner = new Map<string, number>();
+  const errors: string[] = [];
+  for (const [i, g] of groups.entries()) {
+    if (g.files.length === 0) errors.push(`group ${i} is empty`);
+    errors.push(...collectGroup(g.files, units, i, owner));
   }
-  return out;
+  return { owner, errors };
+}
+
+// collectGroup: one group's pass; records ownership and returns its errors.
+// Naming both sides of a rename in one group is the intended shape; naming
+// the same path twice is not.
+function collectGroup(
+  files: string[],
+  units: SplitUnit[],
+  i: number,
+  owner: Map<string, number>,
+): string[] {
+  const errors: string[] = [];
+  const namedHere = new Set<string>();
+  for (const name of files) {
+    const u = unitFor(units, name);
+    if (!u) { errors.push(`unknown file in group ${i}: ${name}`); continue; }
+    if (namedHere.has(name)) { errors.push(`duplicate file in group ${i}: ${name}`); continue; }
+    namedHere.add(name);
+    const prev = owner.get(u.label);
+    if (prev === undefined) { owner.set(u.label, i); continue; }
+    if (prev !== i) errors.push(conflict(u, prev, i));
+  }
+  return errors;
+}
+
+// conflict: a unit owned by another group — a torn rename pair, or a plain
+// file repeated across groups.
+function conflict(u: SplitUnit, prev: number, i: number): string {
+  return u.paths.length > 1
+    ? `rename pair split across groups: ${u.label} (groups ${prev}, ${i})`
+    : `duplicate file in group ${i}: ${u.label}`;
 }
 
 // validateDecision: shape + exact-once coverage of the commit's units, and no
 // unit (rename pair) torn across groups.
 export function validateDecision(decision: SplitDecision, units: SplitUnit[]): string[] {
-  const errors: string[] = [];
   if (decision.atomic) {
-    if (decision.groups.length > 0) errors.push('atomic=true must not carry groups');
-    return errors;
+    return decision.groups.length > 0 ? ['atomic=true must not carry groups'] : [];
   }
   if (decision.groups.length === 0) return ['atomic=false requires at least one group'];
-  const seen = new Set<string>();
-  for (const [i, g] of decision.groups.entries()) {
-    if (g.files.length === 0) errors.push(`group ${i} is empty`);
-    const covered = groupUnits(units, g.files);
-    for (const u of covered) {
-      if (seen.has(u.label)) errors.push(`duplicate file in group ${i}: ${u.label}`);
-      seen.add(u.label);
-    }
-    errors.push(...pairErrors(units, g.files, covered, i));
-  }
+  const { owner, errors } = collectUnits(decision.groups, units);
   for (const u of units) {
-    if (!seen.has(u.label)) errors.push(`missing file: ${u.label}`);
+    if (!owner.has(u.label)) errors.push(`missing file: ${u.label}`);
   }
   return errors;
 }
 
-// pairErrors: a rename/copy named by one side only must pull its partner in.
-function pairErrors(
-  units: SplitUnit[],
-  files: string[],
-  covered: SplitUnit[],
-  groupIndex: number,
-): string[] {
-  const out: string[] = [];
-  for (const name of files) {
-    const u = unitFor(units, name);
-    if (!u || u.paths.length < 2) continue;
-    if (covered.includes(u)) continue;
-    out.push(`rename pair split across groups: ${u.label} (group ${groupIndex})`);
-  }
-  return out;
+// expandGroups: decision groups -> path lists with every unit expanded to all
+// its paths (a rename named by one side yields both).
+function expandGroups(decision: SplitDecision, units: SplitUnit[]): string[][] {
+  return decision.groups.map((g) => {
+    const paths: string[] = [];
+    for (const name of g.files) {
+      const u = unitFor(units, name);
+      for (const p of (u?.paths ?? [name])) {
+        if (!paths.includes(p)) paths.push(p);
+      }
+    }
+    return paths;
+  });
 }
 
 // planFromDecision: decision -> ordered groups; a single group is kept atomic.
-export function planFromDecision(decision: SplitDecision): PartitionPlan {
+export function planFromDecision(
+  decision: SplitDecision,
+  units: SplitUnit[] = [],
+): PartitionPlan {
   if (decision.atomic) return { groups: [], kept: true };
-  if (decision.groups.length <= 1) {
-    return { groups: [decision.groups[0]?.files ?? []], kept: true };
-  }
-  return { groups: decision.groups.map((g) => g.files), kept: false };
+  const groups = expandGroups(decision, units);
+  if (groups.length <= 1) return { groups: [groups[0] ?? []], kept: true };
+  return { groups, kept: false };
 }
 
 // parsePlan: parse + validate in one shot; throws CodedError with the reasons.
@@ -167,5 +193,5 @@ export function parsePlan(raw: string, units: SplitUnit[]): PartitionPlan {
   if (!parsed.ok) throw new CodedError(parsed.errors);
   const errors = validateDecision(parsed.decision, units);
   if (errors.length) throw new CodedError(errors.join('\n'));
-  return planFromDecision(parsed.decision);
+  return planFromDecision(parsed.decision, units);
 }

@@ -16,13 +16,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { parseArgs, usageLine } from './lib/args.ts';
-import { parsePlan, unitsFromChanges } from './lib/split.ts';
+import { parsePlan, defaultGroups, unitsFromChanges } from './lib/split.ts';
+import type { Change } from './lib/git.ts';
+import type { SplitUnit } from './lib/split.ts';
 import { groupTree } from './lib/pipeline.ts';
 import {
   CodedError, changesOf, commitTree, git, hasCommand, identityOf, repoRoot, treeDiffEmpty,
   treeOf,
 } from './lib/git.ts';
-import type { Change } from './lib/git.ts';
 import { repairLoop, runPi, stripFences } from './lib/generate.ts';
 import { baseOf, resolveRange } from './lib/range.ts';
 import type { Range } from './lib/range.ts';
@@ -58,6 +59,14 @@ function changeTable(changes: Change[]): string {
     .join('\n');
 }
 
+// bucketHint: deterministic default grouping shown to the model, so the
+// markdown bucket is never folded into code without a reason.
+function bucketHint(units: SplitUnit[]): string {
+  const groups = defaultGroups(units);
+  if (groups.length < 2) return 'none';
+  return groups.map((g, i) => `group ${i}: ${g.map((u) => u.label).join(', ')}`).join('; ');
+}
+
 // decidePlan: one pi call + bounded repair rounds; partition validity is the
 // only gate (no lint in the splitter).
 function decidePlan(
@@ -68,10 +77,11 @@ function decidePlan(
 ): string[][] {
   const units = unitsFromChanges(changes);
   const table = changeTable(changes);
+  const hint = bucketHint(units);
   return repairLoop<string[][]>(({ round, candidate, errors }) => {
     const context = round === 1 ? 'none' : writeContext(ctxFile, candidate, errors, table);
     const raw = stripFences(runPi(
-      `Split decision for commit ${hash}. Repair context: ${context}`,
+      `Split decision for commit ${hash}. Default buckets: ${hint}. Repair context: ${context}`,
       { prompt: PROMPT, model: opts.model, thinking: opts.thinking, tools: 'read,bash' },
     ));
     try {
