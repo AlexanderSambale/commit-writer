@@ -1,9 +1,9 @@
-// Scratch-branch cleanup: find and delete split/rewrite/rebase branches.
+// Scratch-branch cleanup: find and delete split/squash/rewrite/rebase branches.
 // Pure selection logic here; git side effects live in the entrypoint.
 
 import { git, gitRaw } from './git.ts';
 
-export const SCRATCH_PREFIXES = ['split/', 'rewrite/', 'rebase/'] as const;
+export const SCRATCH_PREFIXES = ['split/', 'squash/', 'rewrite/', 'rebase/'] as const;
 
 export interface CleanupPlan {
   current: string;

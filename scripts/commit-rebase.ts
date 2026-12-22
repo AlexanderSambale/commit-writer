@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Wrapper: split commits into atomic commits, then rewrite every resulting
-// message to conventional + gitmoji. Both phases run in-process (no stdout
-// parsing); each prints its own report, then a final summary.
+// Wrapper: split commits into atomic commits, squash/reorder them into
+// logical groups, then rewrite every resulting message to conventional +
+// gitmoji. All three phases run in-process (no stdout parsing); each prints
+// its own report, then a final summary.
 //
-// Produced branch: `rebase/<start7>-<end7>` (the splitter's `split/…` branch
-// is left in place). Original branches are untouched.
+// Produced branch: `rebase/<start7>-<end7>` (the intermediate `split/…` and
+// `squash/…` branches are left in place). Original branches are untouched.
 //
 // Usage: commit-rebase.ts --model <pattern> [--thinking <level>] [-v] <START> [END]
 // Range is INCLUSIVE of START. A single hash means `SHA^..HEAD`.
@@ -13,9 +14,11 @@ import { parseArgs, usageLine } from './lib/args.ts';
 import { CodedError } from './lib/git.ts';
 import { rangeFromFirstLast, resolveRange } from './lib/range.ts';
 import { runSplitter } from './commit-splitter.ts';
+import { runSquash } from './commit-squash.ts';
 import { runWriter } from './commit-writer.ts';
 import type { WriterResult } from './commit-writer.ts';
 import type { SplitterResult } from './commit-splitter.ts';
+import type { SquashResult } from './commit-squash.ts';
 
 const NAME = 'commit-rebase';
 
@@ -30,40 +33,55 @@ export interface RebaseOpts {
 export interface RebaseResult {
   branch: string;
   split: SplitterResult;
+  squash: SquashResult;
   write: WriterResult;
 }
 
-// firstLast: the written range endpoint shas across the split output.
-function firstLast(split: SplitterResult): { first: string; last: string } {
+// firstLast: the range endpoint shas across the splitter's output.
+function splitFirstLast(split: SplitterResult): { first: string; last: string } {
   const first = split.commits[0].new[0];
-  const last = split.commits[split.commits.length - 1].new.slice(-1)[0];
+  const last = split.commits.at(-1)!.new.at(-1)!;
   return { first, last };
 }
 
-// runRebase: splitter -> writer -> rename final ref to rebase/<start7>-<end7>.
+// squashFirstLast: the range endpoint shas across the squasher's output.
+function squashFirstLast(squash: SquashResult): { first: string; last: string } {
+  return { first: squash.commits[0].new, last: squash.commits.at(-1)!.new };
+}
+
+// runRebase: splitter -> squash -> writer -> rename final ref to
+// rebase/<start7>-<end7>.
 export function runRebase(opts: RebaseOpts): RebaseResult {
   const range = resolveRange(opts.start, opts.end);
   const start7 = range.parentRows[0].sha.slice(0, 7);
   const end7 = range.sha.slice(0, 7);
+  const branch = `rebase/${start7}-${end7}`;
 
   const split = runSplitter({
     model: opts.model, thinking: opts.thinking, verbose: opts.verbose, range,
   });
-  const { first, last } = firstLast(split);
+  const sq = splitFirstLast(split);
+  const squash = runSquash({
+    model: opts.model,
+    thinking: opts.thinking,
+    range: rangeFromFirstLast(sq.first, sq.last),
+  });
+  const wr = squashFirstLast(squash);
   const write = runWriter({
     model: opts.model,
     thinking: opts.thinking,
     verbose: opts.verbose,
-    range: rangeFromFirstLast(first, last),
-    branch: `rebase/${start7}-${end7}`,
+    range: rangeFromFirstLast(wr.first, wr.last),
+    branch,
   });
-  const branch = `rebase/${start7}-${end7}`;
-  process.stdout.write(`summary: ${branch} = ${split.commits.length} original → `
-    + `${split.commits.reduce((n, c) => n + c.new.length, 0)} split commits, `
-    + `${range.parentRows.length} rewritten\n`);
+  const rewritten = squash.commits.length;
+  process.stdout.write(`summary: ${branch} = ${range.parentRows.length} original → `
+    + `${squash.commits.reduce((n, c) => n + c.original.length, 0)} split commits → `
+    + `${rewritten} rewritten\n`);
   process.stdout.write(`verify: git diff ${range.sha}..${branch} (must be empty)\n`);
   process.stdout.write(`intermediate: ${split.branch} (left in place)\n`);
-  return { branch, split, write };
+  process.stdout.write(`intermediate: ${squash.branch} (left in place)\n`);
+  return { branch, split, squash, write };
 }
 
 function main(): void {

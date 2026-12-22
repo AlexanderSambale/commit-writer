@@ -21,6 +21,7 @@ function installScriptFiles(dir: string): void {
   const repoRoot = resolve(import.meta.dirname, '..', '..');
   for (const rel of [
     'system-prompts/commit-split.md',
+    'system-prompts/commit-squash.md',
     'system-prompts/commit-rewrite.md',
     'scripts/commitlint.config.ts',
   ]) {
