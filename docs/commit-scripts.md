@@ -81,35 +81,45 @@ type(scope)?: :gitmoji: subject
 
 ### How the gitmoji is chosen
 
-`gitmoji-insert.ts` decides by rules, first match wins:
+`gitmoji-insert.ts` scores every candidate and picks the highest:
 
 | order | signal | gitmoji |
 |---|---|---|
-| 1 | `type: revert` | `:rewind:` |
-| 2 | `!` in the header | `:boom:` |
-| 3 | changed paths (table below) | per rule |
-| 4 | type default | `feat`→`sparkles`, `fix`→`bug`, `docs`→`memo`, `style`→`art`, `refactor`→`recycle`, `perf`→`zap`, `test`→`white_check_mark`, `build`→`package`, `ci`→`green_heart`, `chore`→`wrench` |
+| 1 | `type: revert` | `:rewind:` (hard override) |
+| 2 | `!` in the header | `:boom:` (hard override) |
+| 3 | a `:code:` already in the subject | kept when its score ≥ threshold |
+| 4 | weighted score: changed paths + message regexes | highest total ≥ `GITMOJI_THRESHOLD` (5) |
+| 5 | type default | `feat`→`sparkles`, `fix`→`bug`, `docs`→`memo`, `style`→`art`, `refactor`→`recycle`, `perf`→`zap`, `test`→`white_check_mark`, `build`→`package`, `ci`→`green_heart`, `chore`→`wrench` |
 
-Path rules, in evaluation order:
+Scored signals accumulate — a diff touching `scripts/` + docs + tests adds all
+three scores, so no single directory owns the result. Within `THRESHOLD_MARGIN`
+(2) of the top, table order breaks ties; generic catch-alls (`:wrench:` on any
+config file) rank last. Below the threshold the type default wins.
 
-| paths | gitmoji |
-|---|---|
-| `.gitignore` | `:see_no_evil:` |
-| `LICENSE` / `COPYING` / `NOTICE` | `:page_facing_up:` |
-| `.sops.yaml`, `*.pem`, `*.key`, `secrets/`, `.env*` | `:closed_lock_with_key:` |
-| `migrations/` | `:card_file_box:` |
-| `*.snap`, `__snapshots__/` | `:camera_flash:` |
-| `.github/workflows/` + `ci:` | `:construction_worker:` |
-| `.github/workflows/` + `fix:` | `:green_heart:` |
-| any CI config (workflows, `.circleci/`, `.gitlab-ci.yml`) | `:green_heart:` |
-| lockfiles (`package-lock.json`, `flake.lock`, `go.sum`, …) | `:pushpin:` |
-| `Dockerfile`, `compose.yml`, `flake.nix`, `*.tf`, `k8s/`, `helm/` | `:bricks:` |
-| `i18n/`, `locales/`, `*.po`, `*.pot` | `:globe_with_meridians:` |
-| `*.d.ts`, `types/` | `:label:` |
-| `tests/`, `*.test.*`, `*.spec.*`, `test_*.py` | `:white_check_mark:` |
-| `*.md`, `docs/`, `README` | `:memo:` |
-| `scripts/`, `bin/` | `:hammer:` |
-| any config file (`*.json`, `*.yaml`, `*.toml`, `*config*`) | `:wrench:` |
+| paths | gitmoji | path weight | message clues (weight) |
+|---|---|---|---|
+| `.gitignore` | `:see_no_evil:` | 8 | — |
+| `LICENSE` / `COPYING` / `NOTICE` | `:page_facing_up:` | 8 | — |
+| `.sops.yaml`, `*.pem`, `*.key`, `secrets/`, `.env*` | `:closed_lock_with_key:` | 9 | — |
+| `migrations/` | `:card_file_box:` | 9 | `migrate*`, `schema migration` (6) |
+| `*.snap`, `__snapshots__/` | `:camera_flash:` | 8 | — |
+| `.github/workflows/` | `:construction_worker:` | 6 | `ci`, `pipeline`, `workflow` (6) |
+| CI configs (`.github/workflows/`, `.circleci/`, `.gitlab-ci.yml`) | `:green_heart:` | 6 | `fix … ci/build/pipeline` (6) |
+| lockfiles (`package-lock.json`, `flake.lock`, `go.sum`, …) | `:pushpin:` | 8 | `bump`, `pin`, `lock`, `deps`, `upgrade` (5) |
+| `Dockerfile`, `compose.yml`, `flake.nix`, `*.tf`, `k8s/`, `helm/` | `:bricks:` | 8 | `docker`, `container`, `deploy`, `infra`, `terraform` (6) |
+| `i18n/`, `locales/`, `*.po`, `*.pot` | `:globe_with_meridians:` | 8 | `i18n`, `locale`, `translate`, `localize` (6) |
+| `*.d.ts`, `types/` | `:label:` | 6 | `type`, `typing`, `type definition` (5) |
+| `tests/`, `*.test.*`, `*.spec.*`, `test_*.py` | `:white_check_mark:` | 7 | `test`, `spec`, `coverage`, `assert` (6) |
+| `*.md`, `docs/`, `README` | `:memo:` | 6 | `doc`, `documentation`, `readme` (5) |
+| `scripts/`, `bin/` | `:hammer:` | 3 | `script`, `tooling`, `cli`, `bin`, `bootstrap` (4) |
+| — | `:bug:` | 0 | `fix`, `bug`, `crash`, `regression` (6) |
+| — | `:zap:` | 0 | `perf`, `optimize`, `latency`, `speed up`, `faster` (6) |
+| — | `:cleaning:` | 0 | `cleanup`, `tidy`, `lint`, `whitespace`, `dead code` (5) |
+| any config file (`*.json`, `*.yaml`, `*.toml`, `*config*`) | `:wrench:` (wildcard) | 2 | — |
+
+`scripts/` (`:hammer:`) weight 3 and config weight 2 both sit below the
+threshold of 5: a mixed diff that merely touches a script or a `*.json` no
+longer gets labeled by that path alone.
 
 ## `commit-writer.ts` — rewrite a range
 
