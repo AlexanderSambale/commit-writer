@@ -1,14 +1,17 @@
 # Commit Scripts — Usage
 
-Three commands, all driven by a noninteractive `pi` agent and rebuilding
+Four commands, all driven by a noninteractive `pi` agent and rebuilding
 history with `git commit-tree` plumbing onto a new branch (the original branch
-is left untouched; HEAD is checked out to the produced branch):
+is untouched; HEAD is checked out to the produced branch):
 
 - **`commit-splitter.ts`** — split commits into atomic commits (file-level),
   splitting only; no lint, split groups get the literal message `wip`.
+- **`commit-squash.ts`** — squash and reorder commits: one plan per range
+  (ordered, disjoint cover of the input SHAs); no lint, squashed groups get
+  the literal message `wip`, singletons keep their message verbatim.
 - **`commit-writer.ts`** — rewrite commit messages to **conventional-commit +
 gitmoji** format (`type(scope)?: :gitmoji: subject`).
-- **`commit-rebase.ts`** — wrapper: splitter then writer, producing
+- **`commit-rebase.ts`** — wrapper: splitter → squash → writer, producing
   `rebase/…`.
 
 ## What's in `scripts/`
@@ -16,8 +19,9 @@ gitmoji** format (`type(scope)?: :gitmoji: subject`).
 | File | Role | Run as |
 |---|---|---|
 | `commit-splitter.ts` | Split a range into atomic commits (file-level partition) | `node scripts/commit-splitter.ts …` |
+| `commit-squash.ts` | Squash/reorder commits: ordered group plan per range | `node scripts/commit-squash.ts …` |
 | `commit-writer.ts` | Rewrite messages: generate + insert gitmoji + lint + rebuild | `node scripts/commit-writer.ts …` |
-| `commit-rebase.ts` | Wrapper: splitter → writer → `rebase/…` | `node scripts/commit-rebase.ts …` |
+| `commit-rebase.ts` | Wrapper: splitter → squash → writer → `rebase/…` | `node scripts/commit-rebase.ts …` |
 | `gitmoji-insert.ts` | Rule-based gitmoji insertion into one header (last step, no model) | `node scripts/gitmoji-insert.ts <SHA> < message.txt` |
 | `commitlint.config.ts` | commitlint rules (type enum + header shape + body width + breaking footer) | loaded by `@commitlint/cli` |
 | `lib/git.ts` | Shared git plumbing, process helpers, repo root, identity | imported |
@@ -25,15 +29,17 @@ gitmoji** format (`type(scope)?: :gitmoji: subject`).
 | `lib/lint.ts` | commitlint gateway + `COMMIT_LINT_NO_GITMOJI` gate | imported |
 | `lib/generate.ts` | pi wrapper, `stripFences`, repair loop | imported |
 | `lib/split.ts` | Split-decision parse + partition validator | imported |
+| `lib/squash.ts` | Squash-plan parse + coverage/rename validator | imported |
 | `lib/pipeline.ts` | Per-group tree construction (`read-tree` + `--cacheinfo`) | imported |
 | `lib/args.ts` | Shared CLI flag parsing | imported |
 
 All scripts are plain TypeScript run directly by Node — **no build step**.
 Node ≥ 22.6 is required (native type stripping). This repo ships Node 26.
 
-The writer appends `system-prompts/commit-rewrite.md` and the splitter
-`system-prompts/commit-split.md` to the agent via
-`pi --append-system-prompt`; keep both in place.
+The writer appends `system-prompts/commit-rewrite.md`, the splitter
+`system-prompts/commit-split.md` and the squasher
+`system-prompts/commit-squash.md` to the agent via
+`pi --append-system-prompt`; keep all three in place.
 
 ## Prerequisites
 
@@ -41,18 +47,21 @@ The writer appends `system-prompts/commit-rewrite.md` and the splitter
 - **`pi`** on `PATH` (the generator shells out to it).
 - **`git`** on `PATH`, run inside a git repo.
 - **`npx`** able to fetch `@commitlint/cli@21` (cached after first run) —
-  needed by the writer and the wrapper; the splitter runs no lint.
+  needed by the writer and the wrapper; the splitter and squasher run no lint.
 
 The `commit-writer.ts` orchestrator preflights all of these and fails fast
 with a clear message if anything is missing.
 
 ## Range semantics
 
-All three commands take the same range arguments:
+All four commands take the same range arguments:
 
 ```text
 --model <pattern> [--thinking <level>] [-v] <START> [END]
 ```
+
+(`commit-squash.ts` accepts no `-v` — its diffs are always shown to the
+agent.)
 
 - **`START` is inclusive.** Two args → `START^..END` (END inclusive).
 - **A single hash** means `SHA^..HEAD` — rewrite from `SHA` through `HEAD`
@@ -211,20 +220,67 @@ kept commits (message verbatim): def5678
 verify: git diff def5678..split/abc1234-def5678 (must be empty)
 ```
 
-## `commit-rebase.ts` — split then rewrite (wrapper)
+## `commit-squash.ts` — squash and reorder a range
+
+```text
+node scripts/commit-squash.ts --model <pattern> [--thinking <level>] <START> [END]
+```
+
+**One `pi` call for the whole range** (a global view is needed to reorder).
+The agent sees every commit of the range: SHA, message, name-status table
+(renames shown as pairs) and the **full `git show` diff** — diffs are never
+truncated. It returns an ordered plan:
+
+```json
+{"commits": [["<sha>", "<sha>"], ["<sha>"]]}
+```
+
+The plan must cover every input SHA **exactly once**, in non-empty groups,
+and must not tear a rename pair across groups. Invalid answers are fed back
+with the validation errors, **up to 3 rounds**, then the run aborts (exit 1).
+
+- **Group of ≥ 2**: one commit, message literally `wip`.
+- **Singleton**: message verbatim.
+- **Identity/dates**: author from the group's earliest source commit,
+  committer from its latest source commit (Q6/Q11).
+- **Trees**: each output commit uses the tree of its latest source commit;
+  parent = previous output commit. The final tree is verified equal to
+  `END` (`treeDiffEmpty`).
+- Reordering invents no dates: a moved singleton keeps its own identity and
+  dates; a moved group takes its sources' earliest/latest.
+- **No lint runs here** (the writer owns messages).
+- A **single-commit range** skips `pi` entirely and still rebuilds + reports
+  (uniform flow).
+- Result lands on a forced branch **`squash/<start7>-<end7>`**, HEAD checked out.
+
+Report shape:
+
+```text
+branch: squash/abc1234-def5678
+  abc1234 def5678 → 1111111 (2→1)
+  2222222 → 3333333
+verify: git diff def5678..squash/abc1234-def5678 (must be empty)
+review: git log --oneline def5678..squash/abc1234-def5678
+```
+
+## `commit-rebase.ts` — split, squash, then rewrite (wrapper)
 
 ```text
 node scripts/commit-rebase.ts --model <pattern> [--thinking <level>] [-v] <START> [END]
 ```
 
-Runs the splitter in-process, then feeds the split branch's first..last range
-to the writer (`first^..last`, root-aware). Both phases print their reports;
-the wrapper adds a summary. Any failure aborts with exit 1.
+Runs the three phases in-process: splitter → squasher → writer. Each phase
+consumes the previous one's structured result (`first^..last` range handoff,
+root-aware) — no stdout parsing. All three print their own reports; the
+wrapper adds a summary and counts
+`N original → M squash groups → K rewritten`. Any failure aborts with exit 1.
 
 - Final branch: **`rebase/<start7>-<end7>`**, HEAD checked out.
-- The intermediate **`split/…`** branch is left in place.
-- The writer runs over the split branch's full range with unchanged writer
+- The intermediates **`split/…`** and **`squash/…`** are left in place.
+- The writer runs over the squash branch's full range with unchanged writer
   logic (every message, including `wip`, is rewritten and linted).
+- Removing scratch branches afterwards: `branch-cleanup.ts` covers `split/`,
+  `squash/`, `rewrite/` and `rebase/`.
 
 ## `gitmoji-insert.ts` — insert the gitmoji (last step)
 
@@ -274,8 +330,9 @@ echo "feat(auth): :sparkles: add login endpoint" \
 ## Typical workflow
 
 1. Make sure you're on the branch/range you want to rewrite.
-2. Run `commit-writer.ts` (rewrite only), `commit-splitter.ts` (split only), or
-   `commit-rebase.ts` (split then rewrite) with a model.
+2. Run `commit-writer.ts` (rewrite only), `commit-splitter.ts` (split only),
+   `commit-squash.ts` (squash/reorder only), or `commit-rebase.ts` (split,
+   squash, then rewrite) with a model.
 3. Check the printed `git diff <END>..<branch>` is empty and skim
    `git log --oneline`.
 4. Adopt the produced branch when satisfied (HEAD is already on it).
