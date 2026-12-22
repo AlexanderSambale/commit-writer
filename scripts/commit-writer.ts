@@ -9,6 +9,7 @@
 // touched.
 //
 // Usage: commit-writer.ts --model <pattern> [--thinking <level>] <START> [END]
+// Rewrites the commits in <START>..<END> (START exclusive, END inclusive).
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, writeFileSync, rmSync, accessSync, constants } from 'node:fs';
@@ -150,9 +151,8 @@ function main(): void {
   const startSha = git(['rev-parse', start]);
   const endSha = git(['rev-parse', end]);
 
-  // Enumerate range, oldest first. START at root commit: whole history up to END.
-  const rootCommit = spawnSync('git', ['rev-parse', '-q', '--verify', `${startSha}^`]).status === 0;
-  const range = rootCommit ? endSha : `${startSha}^..${endSha}`;
+  // Enumerate range, oldest first. Standard git range: START exclusive, END inclusive.
+  const range = `${startSha}..${endSha}`;
   const commits = git(['rev-list', '--reverse', range]).split('\n').filter(Boolean);
   if (commits.length === 0) die('range is empty');
 
@@ -238,7 +238,7 @@ function main(): void {
   }
 
   // Build chain oldest -> first with plumbing; identity + dates preserved.
-  let parent = rootCommit ? '' : git(['rev-parse', `${startSha}^`]);
+  let parent = startSha;
   const pairs: string[] = [];
   for (let i = 0; i < commits.length; i++) {
     const c = commits[i];
