@@ -1,11 +1,14 @@
 #!/usr/bin/env node
-// Wrapper: split commits into atomic commits, squash/reorder them into
-// logical groups, then rewrite every resulting message to conventional +
-// gitmoji. All three phases run in-process (no stdout parsing); each prints
-// its own report, then a final summary.
+// Wrapper: split commits into atomic commits, then rewrite every resulting
+// message to conventional + gitmoji. All phases run in-process (no stdout
+// parsing); each prints its own report, then a final summary.
 //
-// Produced branch: `rebase/<start7>-<end7>` (the intermediate `split/…` and
-// `squash/…` branches are left in place). Original branches are untouched.
+// Produced branch: `rebase/<start7>-<end7>` (the intermediate `split/…` branch
+// is left in place). Original branches are untouched.
+//
+// Squash/reorder is deliberately not part of this pipeline: the squasher's
+// tree-preserving group-order constraint made it fail on real ranges several
+// times over (see squash removal in git history).
 //
 // Usage: commit-rebase.ts --model <pattern> [--thinking <level>] [-v] <START> [END]
 // Range is INCLUSIVE of START. A single hash means `SHA^..HEAD`.
