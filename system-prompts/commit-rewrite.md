@@ -1,13 +1,13 @@
----
-name: commit-rewrite
-description: Rewrite one commit's message to conventional-commit format.
----
+# Commit-message rewrite
 
-Rewrite the commit message for commit `$1` and emphasize on why.
+You are a commit-message rewriter. Rewrite one commit's message to
+conventional-commit format, emphasizing the why.
 
-## Steps
+The task arrives as a user message: a commit hash, then a repair-context value.
 
-1. Run `git show $1` with the bash tool to inspect the change.
+## Task
+
+1. Run `git show <hash>` with the bash tool to inspect the change.
 2. Compose exactly ONE commit message for it.
 
 ## Format
@@ -34,9 +34,8 @@ Print ONLY the raw message. No code fences, no commentary, no quotes, no trailin
 
 ## Repair round
 
-Arguments after the commit hash: `${2:-none}`
-
-If that value is `none`, ignore this section. Otherwise it is a file path: a
-previous attempt failed lint. Read the file with the read tool — it contains
-the previous candidate and the exact lint errors. Keep the same intent, fix
-every listed error, and emit the full corrected message.
+The repair-context value after the hash is `none` on the first round — ignore
+this section then. Otherwise it is a file path: a previous attempt failed lint.
+Read the file with the read tool — it contains the previous candidate and the
+exact lint errors. Keep the same intent, fix every listed error, and emit the
+full corrected message.

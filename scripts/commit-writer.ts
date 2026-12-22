@@ -137,8 +137,8 @@ function main(): void {
   const root = git(['rev-parse', '--show-toplevel']);
   process.chdir(root);
 
-  const template = '.pi/agent/prompts/commit-rewrite.md';
-  if (!existsSync(template)) die(`prompt template missing: ${template}`);
+  const systemPrompt = 'system-prompts/commit-rewrite.md';
+  if (!existsSync(systemPrompt)) die(`system prompt missing: ${systemPrompt}`);
   if (!existsSync('scripts/commitlint.config.ts')) die('scripts/commitlint.config.ts missing');
 
   // Preflight lint tools; npx fetches @commitlint/cli once, then it is cached.
@@ -198,8 +198,8 @@ function main(): void {
   function pi(hash: string, context: string): string {
     const args = ['--print', '--model', model];
     if (thinking) args.push('--thinking', thinking);
-    args.push('--tools', 'read,bash', '-ne', '--prompt-template', template,
-      `/commit-rewrite ${hash} ${context}`);
+    args.push('--tools', 'read,bash', '-ne', '--append-system-prompt', systemPrompt,
+      `Rewrite the commit message for commit ${hash} and emphasize on why. Repair context: ${context}`);
     const r = spawnSync('pi', args, { encoding: 'utf8' });
     if (r.status !== 0) die(`pi failed for commit ${hash}: ${(r.stderr || r.stdout).trim()}`);
     return r.stdout;
