@@ -1,4 +1,5 @@
 // commitlint rules: conventional type + gitmoji header shape, body line length.
+// Loaded by commitlint via jiti (TypeScript config supported).
 export default {
   parserPreset: {
     parserOpts: {
