@@ -1,15 +1,16 @@
 # commit-scripts
 
-Rewrite git history with a noninteractive `pi` agent. Three entrypoints, all
-plain TypeScript run directly by Node (no build step). Every command builds
-new commits with `git commit-tree` on a fresh branch — the original branch is
-left untouched, HEAD is checked out to the result.
+Rewrite git history with a noninteractive `pi` agent. All entrypoints are
+plain TypeScript run directly by Node (no build step). Every history command
+builds new commits with `git commit-tree` on a fresh branch — the original
+branch is left untouched, HEAD is checked out to the result.
 
 | Command | What it does |
 |---|---|
 | `scripts/commit-splitter.ts` | Split commits into atomic, file-level commits (no lint) |
 | `scripts/commit-writer.ts` | Rewrite messages to conventional-commit + gitmoji |
 | `scripts/commit-rebase.ts` | Wrapper: splitter, then writer |
+| `scripts/branch-cleanup.ts` | Delete leftover `split/`, `rewrite/`, `rebase/` branches |
 
 Full behavior and message rules: [docs/commit-scripts.md](docs/commit-scripts.md).
 
@@ -60,6 +61,19 @@ node scripts/commit-rebase.ts --model swift-qwen4 --thinking high -v abc1234
 
 Result branch: `rebase/<start7>-<end7>`.
 
+### Clean up scratch branches
+
+```bash
+node scripts/branch-cleanup.ts            # delete them
+node scripts/branch-cleanup.ts --dry-run  # list only (-n)
+node scripts/branch-cleanup.ts -v
+```
+
+Deletes every local `split/*`, `rewrite/*`, `rebase/*` branch (force `-D`, so
+unmerged scratch work is discarded) **except the currently checked-out
+branch**. Non-scratch branches are never touched. Detached HEAD → deletes all.
+No `--model`, no `pi`, no `npx`. Exit codes: `0` ok, `1` git error, `2` usage.
+
 ### Insert gitmoji only
 
 ```bash
@@ -93,9 +107,10 @@ git reset --hard rewrite/abc1234-def5678
 
 ## Layout
 
-- `scripts/` — the three commands, `gitmoji-insert.ts`, `commitlint.config.ts`.
+- `scripts/` — the three history commands, `branch-cleanup.ts`,
+  `gitmoji-insert.ts`, `commitlint.config.ts`.
 - `scripts/lib/` — shared git plumbing, range/args parsing, lint gateway, pi
-  wrapper, split partition/pipeline logic.
+  wrapper, split partition/pipeline logic, branch-cleanup selection.
 - `system-prompts/` — appended to the agent (`commit-rewrite.md`,
   `commit-split.md`). Keep in place.
 - `docs/commit-scripts.md` — detailed reference.
