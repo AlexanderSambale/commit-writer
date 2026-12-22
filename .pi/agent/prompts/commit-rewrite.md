@@ -22,7 +22,7 @@ One header line, then optionally a blank line and a body:
 - `scope`: optional, one lowercase word (letters, digits, hyphens), in parentheses.
 - `!` directly before the colon only for breaking changes.
 - gitmoji: exactly one, written as `:code:`, immediately before the subject, one space after the colon.
-  Canonical allowlist: `gitmoji-check.mjs` in the repo root (read it if unsure).
+  Canonical allowlist: `gitmoji-check.ts` in the repo root (read it if unsure).
 - subject: English, imperative mood ("add", not "added"/"adds"/"adding"), at most 72 chars, no trailing period.
 - body: only when the why is non-obvious, breaking, or needs migration notes; wrap lines at 72 chars; bullets use `-`.
 - Never: "this commit", first/second person, AI attribution, restating file names the scope already covers.
