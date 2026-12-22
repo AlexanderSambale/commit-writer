@@ -1,34 +1,67 @@
 # Commit Scripts — Usage
 
-Rewrites commit messages in a git range to **conventional-commit + gitmoji**
-format (`type(scope)?: :gitmoji: subject`) using a noninteractive `pi` agent.
-History is rebuilt with `git commit-tree` plumbing onto a throwaway branch;
-your current branch and working tree are never touched.
+Three commands, all driven by a noninteractive `pi` agent and rebuilding
+history with `git commit-tree` plumbing onto a new branch (the original branch
+is left untouched; HEAD is checked out to the produced branch):
+
+- **`commit-splitter.ts`** — split commits into atomic commits (file-level),
+  splitting only; no lint, split groups get the literal message `wip`.
+- **`commit-writer.ts`** — rewrite commit messages to **conventional-commit +
+gitmoji** format (`type(scope)?: :gitmoji: subject`).
+- **`commit-rebase.ts`** — wrapper: splitter then writer, producing
+  `rebase/…`.
 
 ## What's in `scripts/`
 
 | File | Role | Run as |
 |---|---|---|
-| `commit-writer.ts` | Orchestrator: generates + inserts gitmoji + lints + rebuilds the range | `node scripts/commit-writer.ts …` |
+| `commit-splitter.ts` | Split a range into atomic commits (file-level partition) | `node scripts/commit-splitter.ts …` |
+| `commit-writer.ts` | Rewrite messages: generate + insert gitmoji + lint + rebuild | `node scripts/commit-writer.ts …` |
+| `commit-rebase.ts` | Wrapper: splitter → writer → `rebase/…` | `node scripts/commit-rebase.ts …` |
 | `gitmoji-insert.ts` | Rule-based gitmoji insertion into one header (last step, no model) | `node scripts/gitmoji-insert.ts <SHA> < message.txt` |
 | `commitlint.config.ts` | commitlint rules (type enum + header shape + body width + breaking footer) | loaded by `@commitlint/cli` |
+| `lib/git.ts` | Shared git plumbing, process helpers, repo root, identity | imported |
+| `lib/range.ts` | Inclusive range resolution, single-hash, root, merge check | imported |
+| `lib/lint.ts` | commitlint gateway + `COMMIT_LINT_NO_GITMOJI` gate | imported |
+| `lib/generate.ts` | pi wrapper, `stripFences`, repair loop | imported |
+| `lib/split.ts` | Split-decision parse + partition validator | imported |
+| `lib/pipeline.ts` | Per-group tree construction (`read-tree` + `--cacheinfo`) | imported |
+| `lib/args.ts` | Shared CLI flag parsing | imported |
 
-All three are plain TypeScript run directly by Node — **no build step**.
+All scripts are plain TypeScript run directly by Node — **no build step**.
 Node ≥ 22.6 is required (native type stripping). This repo ships Node 26.
 
-The generator appends the system-prompt file
-`system-prompts/commit-rewrite.md` to the agent via
-`pi --append-system-prompt`; keep it in place.
+The writer appends `system-prompts/commit-rewrite.md` and the splitter
+`system-prompts/commit-split.md` to the agent via
+`pi --append-system-prompt`; keep both in place.
 
 ## Prerequisites
 
 - **Node ≥ 22.6** on `PATH`.
 - **`pi`** on `PATH` (the generator shells out to it).
 - **`git`** on `PATH`, run inside a git repo.
-- **`npx`** able to fetch `@commitlint/cli@21` (cached after first run).
+- **`npx`** able to fetch `@commitlint/cli@21` (cached after first run) —
+  needed by the writer and the wrapper; the splitter runs no lint.
 
-The orchestrator preflights all of these and fails fast with a clear message
-if anything is missing.
+The `commit-writer.ts` orchestrator preflights all of these and fails fast
+with a clear message if anything is missing.
+
+## Range semantics
+
+All three commands take the same range arguments:
+
+```text
+--model <pattern> [--thinking <level>] [-v] <START> [END]
+```
+
+- **`START` is inclusive.** Two args → `START^..END` (END inclusive).
+- **A single hash** means `SHA^..HEAD` — rewrite from `SHA` through `HEAD`
+  (not "that commit only").
+- **Root commit as `START`** → parentless base; the first rebuilt commit has
+  no parent.
+- **Merge commit anywhere in the selected commits** → exit 1,
+  `linear history required`.
+- An empty range → `range is empty`.
 
 ## The message contract
 
@@ -93,17 +126,20 @@ node scripts/commit-writer.ts --model <pattern> [--thinking <level>] <START> [EN
 
 Behavior:
 
-- **Single hash** (`START` only, no `END`) rewrites just that commit.
+- **Single hash** (`START` only, no `END`) = `SHA^..HEAD`: rewrites from that
+  commit through `HEAD`, not just that commit.
 - **Root commit as `START`** is handled (rewrites history up to `END`).
 - **Merge commit anywhere in range** → refused before any work
   ("linear history required").
 - For each commit the agent generates a message, `gitmoji-insert.ts` adds the
   gitmoji by rules, commitlint lints the result, and the loop retries with the
   lint errors fed back, **up to 3 rounds**. Exhausted → exit 1 with the
-  offending commit and errors.
+  offending commit and errors. The pre-insertion lint skips the gitmoji rule
+  (`COMMIT_LINT_NO_GITMOJI=1`); after insertion the message is linted in full.
+  A full-lint failure feeds back into the same repair loop.
 - Rebuilt commits preserve **author/committer identity and dates**; no signing.
-- Result lands on a forced branch **`rewrite/<start7>-<end7>`**; `HEAD` stays
-  where it is. Re-running is safe — the branch ref is overwritten.
+- Result lands on a forced branch **`rewrite/<start7>-<end7>`**; HEAD is
+  checked out to it. Re-running is safe — the branch ref is overwritten.
 
 Exit codes: `0` success · `1` runtime/preflight error · `2` usage or `--help`.
 
@@ -124,15 +160,61 @@ Confirm the diff is empty, review the log, then adopt the branch yourself
 ### Examples
 
 ```bash
-# Rewrite the last 5 commits
+# Rewrite the last 5 commits (both ends inclusive)
 node scripts/commit-writer.ts --model swift-qwen4 HEAD~5 HEAD
 
-# Rewrite a single commit
+# Rewrite from abc1234 through HEAD (single hash = SHA^..HEAD)
 node scripts/commit-writer.ts --model swift-qwen4 abc1234
 
 # Rewrite from a tag to HEAD with extended thinking
 node scripts/commit-writer.ts --model swift-qwen4 --thinking high v1.2.0 HEAD
 ```
+
+## `commit-splitter.ts` — split a range into atomic commits
+
+```text
+node scripts/commit-splitter.ts --model <pattern> [--thinking <level>] [-v] <START> [END]
+```
+
+One `pi` call per commit: the agent inspects `git show <hash>` and returns
+`{"atomic": true}` or `{"atomic": false, "groups": [{"files": […]}, …]}`.
+The partition must cover the commit's changed files exactly once (file-level
+only, no hunks). An invalid answer is fed back with the validation errors,
+**up to 3 rounds**, then the run aborts.
+
+- **Kept** (`atomic: true` or a single group): same tree, original message
+  verbatim.
+- **Split**: one commit per group, message literally `wip`, groups in the
+  agent's dependency order. Each group's tree = parent tree + that group's
+  blobs from the original commit.
+- **No lint runs here.** Kept messages may be non-conventional; run
+  `commit-writer.ts` (or the wrapper) to normalize.
+- Identity and dates are preserved verbatim on every new commit.
+- Result lands on a forced branch **`split/<start7>-<end7>`**, HEAD checked out.
+- The report prints `old → new…` per commit with a `(1→N)` annotation for a
+  split, and lists the kept commits.
+
+```text
+branch: split/abc1234-def5678
+  abc1234 → 1111111 2222222 3333333 (1→3)
+kept commits (message verbatim): def5678
+verify: git diff def5678..split/abc1234-def5678 (must be empty)
+```
+
+## `commit-rebase.ts` — split then rewrite (wrapper)
+
+```text
+node scripts/commit-rebase.ts --model <pattern> [--thinking <level>] [-v] <START> [END]
+```
+
+Runs the splitter in-process, then feeds the split branch's first..last range
+to the writer (`first^..last`, root-aware). Both phases print their reports;
+the wrapper adds a summary. Any failure aborts with exit 1.
+
+- Final branch: **`rebase/<start7>-<end7>`**, HEAD checked out.
+- The intermediate **`split/…`** branch is left in place.
+- The writer runs over the split branch's full range with unchanged writer
+  logic (every message, including `wip`, is rewritten and linted).
 
 ## `gitmoji-insert.ts` — insert the gitmoji (last step)
 
@@ -167,6 +249,10 @@ Loaded by `@commitlint/cli` via jiti. Enforces:
   v21 ignores an object-form `parserPreset.headerPattern`, so the shape is an
   explicit rule instead.
 
+**`COMMIT_LINT_NO_GITMOJI=1`** disables only the `gitmoji-shape` check (used
+by the writer's pre-insertion lint; `lib/lint.ts` sets it per `lintCheck`
+option). Manual usage is unaffected (env unset).
+
 You normally don't invoke this directly; `commit-writer.ts` runs commitlint
 with `--config scripts/commitlint.config.ts`. To lint a message by hand:
 
@@ -178,10 +264,11 @@ echo "feat(auth): :sparkles: add login endpoint" \
 ## Typical workflow
 
 1. Make sure you're on the branch/range you want to rewrite.
-2. Run `commit-writer.ts` with a model.
-3. Check the printed `git diff <END>..rewrite/...` is empty and skim
+2. Run `commit-writer.ts` (rewrite only), `commit-splitter.ts` (split only), or
+   `commit-rebase.ts` (split then rewrite) with a model.
+3. Check the printed `git diff <END>..<branch>` is empty and skim
    `git log --oneline`.
-4. Adopt the rewritten branch when satisfied.
+4. Adopt the produced branch when satisfied (HEAD is already on it).
 
 ## Troubleshooting
 
@@ -193,5 +280,16 @@ echo "feat(auth): :sparkles: add login endpoint" \
 - **`START is not an ancestor of END`** — bad range; verify with `git log`.
 - **`commit … failed lint after 3 rounds`** — inspect the errors; you can fix
   the message manually on the produced branch, or re-run with a stronger model.
-- **`system prompt missing`** — restore
-  `system-prompts/commit-rewrite.md`.
+- **`system prompt missing`** — restore `system-prompts/commit-rewrite.md`
+  (writer) or `system-prompts/commit-split.md` (splitter).
+- **`failed after 3 rounds`** (splitter) — the agent's partitions kept failing
+  validation; re-run with a stronger model.
+
+## Caveats
+
+- Atomicity is the agent's judgment from the diff only; **"tests pass per
+  intermediate commit" is NOT verified**.
+- Splits are **file-level only** (hunks out of scope); a file that mixes
+  concerns cannot be divided.
+- Kept commits in splitter output keep their original message and may be
+  non-conventional — the splitter runs no commitlint.

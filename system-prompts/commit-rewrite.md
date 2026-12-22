@@ -28,6 +28,11 @@ One header line, then optionally a blank line and a body:
 - Never: "this commit", first/second person, AI attribution, restating file names the scope already covers.
 - Never emit an emoji or a `:gitmoji:` code — one is inserted by a script afterwards, by rules.
 
+## Keeping an existing message
+
+If the existing commit message already satisfies every rule above and is good,
+you may output it unchanged. Otherwise rewrite it.
+
 ## Output
 
 Print ONLY the raw message. No code fences, no commentary, no quotes, no trailing whitespace.
