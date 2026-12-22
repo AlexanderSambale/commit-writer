@@ -16,15 +16,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { parseArgs, usageLine } from './lib/args.ts';
-import { parsePlan } from './lib/split.ts';
+import { parsePlan, unitsFromChanges } from './lib/split.ts';
 import { groupTree } from './lib/pipeline.ts';
 import {
   CodedError, changesOf, commitTree, git, hasCommand, identityOf, repoRoot, treeDiffEmpty,
   treeOf,
 } from './lib/git.ts';
-import { unitsFromChanges } from './lib/split.ts';
 import type { Change } from './lib/git.ts';
-import type { SplitUnit } from './lib/split.ts';
 import { repairLoop, runPi, stripFences } from './lib/generate.ts';
 import { baseOf, resolveRange } from './lib/range.ts';
 import type { Range } from './lib/range.ts';
