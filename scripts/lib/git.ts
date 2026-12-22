@@ -23,11 +23,20 @@ export interface SpawnOpts {
   input?: string;
   env?: Record<string, string | undefined>;
   cwd?: string;
+  maxBuffer?: number;
 }
 
 // run: spawnSync wrapper returning status/stdout/stderr, never throwing.
+// spawnSync can fail to spawn at all (ENOENT, E2BIG, signaled child); in that
+// case status is null and stdout/stderr are undefined, so normalize both to
+// '' and non-zero so callers can always `.trim()` the strings.
 export function run(command: string, args: string[], opts: SpawnOpts = {}): SpawnResult {
-  return spawnSync(command, args, { encoding: 'utf8', ...opts });
+  const r = spawnSync(command, args, { encoding: 'utf8', ...opts });
+  return {
+    status: r.status ?? 1,
+    stdout: r.stdout ?? '',
+    stderr: r.stderr ?? '',
+  };
 }
 
 // gitRaw: run git, return { status, stdout, stderr } (for probes that may fail).
