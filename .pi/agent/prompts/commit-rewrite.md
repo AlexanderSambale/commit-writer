@@ -3,7 +3,7 @@ name: commit-rewrite
 description: Rewrite one commit's message to conventional-commit + gitmoji format.
 ---
 
-Rewrite the commit message for commit `$1`.
+Rewrite the commit message for commit `$1` and emphasize on why.
 
 ## Steps
 
@@ -20,7 +20,9 @@ One header line, then optionally a blank line and a body:
 
 - `type`: one of `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
 - `scope`: optional, one lowercase word (letters, digits, hyphens), in parentheses.
-- `!` directly before the colon only for breaking changes.
+- `!` directly before the colon only for breaking changes. If `!` is present, the message
+  MUST end with a footer block: a blank line, then `BREAKING CHANGE: <what breaks and how>`.
+  commitlint rejects `!` without that footer.
 - gitmoji: exactly one, written as `:code:`, immediately before the subject, one space after the colon.
   Canonical allowlist: `gitmoji-check.ts` in the repo root (read it if unsure).
 - subject: English, imperative mood ("add", not "added"/"adds"/"adding"), at most 72 chars, no trailing period.

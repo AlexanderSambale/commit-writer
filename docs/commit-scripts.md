@@ -11,7 +11,7 @@ your current branch and working tree are never touched.
 |---|---|---|
 | `commit-writer.ts` | Orchestrator: generates + lints + rebuilds the range | `node scripts/commit-writer.ts …` |
 | `gitmoji-check.ts` | Validates one header line against the gitmoji allowlist | `node scripts/gitmoji-check.ts "<header>"` |
-| `commitlint.config.ts` | commitlint rules (type enum + header shape + body width) | loaded by `@commitlint/cli` |
+| `commitlint.config.ts` | commitlint rules (type enum + header shape + body width + breaking footer) | loaded by `@commitlint/cli` |
 
 All three are plain TypeScript run directly by Node — **no build step**.
 Node ≥ 22.6 is required (native type stripping). This repo ships Node 26.
@@ -139,6 +139,8 @@ Loaded by `@commitlint/cli` via jiti. Enforces:
 
 - `type-enum` — the 11 conventional types above.
 - `body-max-line-length` — 72.
+- `breaking-requires-footer` — a `!` in the header requires a `BREAKING CHANGE:`
+  (or `BREAKING-CHANGE:`) footer; a body bullet like `- Breaking:` does not count.
 - A `parserPreset.headerPattern` matching the contract, so the message is
   parsed as `type / scope / breakmark / gitmoji / subject`.
 
