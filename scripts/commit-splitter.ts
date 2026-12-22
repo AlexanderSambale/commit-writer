@@ -19,9 +19,12 @@ import { parseArgs, usageLine } from './lib/args.ts';
 import { parsePlan } from './lib/split.ts';
 import { groupTree } from './lib/pipeline.ts';
 import {
-  CodedError, changedFiles, commitTree, git, hasCommand, identityOf, repoRoot, treeDiffEmpty,
+  CodedError, changesOf, commitTree, git, hasCommand, identityOf, repoRoot, treeDiffEmpty,
   treeOf,
 } from './lib/git.ts';
+import { unitsFromChanges } from './lib/split.ts';
+import type { Change } from './lib/git.ts';
+import type { SplitUnit } from './lib/split.ts';
 import { repairLoop, runPi, stripFences } from './lib/generate.ts';
 import { baseOf, resolveRange } from './lib/range.ts';
 import type { Range } from './lib/range.ts';
@@ -49,22 +52,32 @@ function preflight(): void {
   if (!existsSync(PROMPT)) throw new CodedError(`system prompt missing: ${PROMPT}`);
 }
 
+// changeTable: name-status rows the model may reason about (renames shown as
+// pairs so the D/A illusion of `--no-renames` never reaches the agent).
+function changeTable(changes: Change[]): string {
+  return changes
+    .map((c) => (c.oldPath ? `${c.status}\t${c.oldPath} -> ${c.path}` : `${c.status}\t${c.path}`))
+    .join('\n');
+}
+
 // decidePlan: one pi call + bounded repair rounds; partition validity is the
 // only gate (no lint in the splitter).
 function decidePlan(
   hash: string,
-  changed: string[],
+  changes: Change[],
   opts: SplitterOpts,
   ctxFile: string,
 ): string[][] {
+  const units = unitsFromChanges(changes);
+  const table = changeTable(changes);
   return repairLoop<string[][]>(({ round, candidate, errors }) => {
-    const context = round === 1 ? 'none' : writeContext(ctxFile, candidate, errors);
+    const context = round === 1 ? 'none' : writeContext(ctxFile, candidate, errors, table);
     const raw = stripFences(runPi(
       `Split decision for commit ${hash}. Repair context: ${context}`,
       { prompt: PROMPT, model: opts.model, thinking: opts.thinking, tools: 'read,bash' },
     ));
     try {
-      return { ok: true, value: parsePlan(raw, changed).groups };
+      return { ok: true, value: parsePlan(raw, units).groups };
     } catch (e) {
       return { ok: false, errors: (e as Error).message, candidate: raw };
     }
@@ -74,8 +87,12 @@ function decidePlan(
   });
 }
 
-function writeContext(path: string, candidate: string, errors: string): string {
-  writeFileSync(path, `Previous candidate:\n${candidate}\n\nValidation errors:\n${errors}\n`);
+// writeContext: repair round input — previous candidate, validation errors, and
+// the change table (so a retry need not re-read the diff).
+function writeContext(path: string, candidate: string, errors: string, table: string): string {
+  writeFileSync(path,
+    `Previous candidate:\n${candidate}\n\nValidation errors:\n${errors}\n\n`
+    + `Changes:\n${table}\n`);
   return path;
 }
 
@@ -144,7 +161,7 @@ export function runSplitter(opts: SplitterOpts): SplitterResult {
   try {
     const plans: Array<string[][]> = [];
     for (const row of range.parentRows) {
-      plans.push(decidePlan(row.sha, changedFiles(row.sha), opts, ctxFile));
+      plans.push(decidePlan(row.sha, changesOf(row.sha), opts, ctxFile));
     }
     const commits = rebuild(range, plans);
     const first = range.parentRows[0].sha.slice(0, 7);
