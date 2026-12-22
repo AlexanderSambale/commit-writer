@@ -21,7 +21,8 @@ function runCleanup(repo: FixtureRepo, args: string[] = []) {
 function seedBranches(repo: FixtureRepo): void {
   write(repo.dir, 'a.txt', 'a\n');
   commitAll(repo, 'init');
-  for (const b of ['rebase/1111111-2222222', 'rewrite/3333333-4444444', 'split/5555555-6666666', 'feature/x']) {
+  for (const b of ['rebase/1111111-2222222', 'rewrite/3333333-4444444', 'split/5555555-6666666',
+    'squash/7777777-8888888', 'feature/x']) {
     repo.git(['branch', b]);
   }
   repo.git(['checkout', '-q', 'rebase/1111111-2222222']);
@@ -31,8 +32,9 @@ function branchNames(repo: FixtureRepo): string[] {
   return repo.git(['for-each-ref', '--format=%(refname:short)', 'refs/heads']).split('\n').sort();
 }
 
-test('isScratchBranch matches only split/rewrite/rebase prefixes', () => {
+test('isScratchBranch matches only split/squash/rewrite/rebase prefixes', () => {
   assert.equal(isScratchBranch('split/a-b'), true);
+  assert.equal(isScratchBranch('squash/a-b'), true);
   assert.equal(isScratchBranch('rewrite/a-b'), true);
   assert.equal(isScratchBranch('rebase/a-b'), true);
   assert.equal(isScratchBranch('feature/split'), false);
@@ -40,9 +42,9 @@ test('isScratchBranch matches only split/rewrite/rebase prefixes', () => {
 });
 
 test('selectBranchesToDelete skips the current branch', () => {
-  const all = ['main', 'split/a', 'rewrite/b', 'rebase/c'];
+  const all = ['main', 'split/a', 'squash/s', 'rewrite/b', 'rebase/c'];
   const picked = selectBranchesToDelete(all, 'split/a');
-  assert.deepEqual(picked, ['rewrite/b', 'rebase/c']);
+  assert.deepEqual(picked, ['squash/s', 'rewrite/b', 'rebase/c']);
 });
 
 test('cleanup deletes scratch branches, keeps current branch and non-scratch', () => {
@@ -52,8 +54,8 @@ test('cleanup deletes scratch branches, keeps current branch and non-scratch', (
     const r = runCleanup(repo);
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(branchNames(repo), [
-      'feature/x', 'main', 'rebase/1111111-2222222', 'rewrite/3333333-4444444', 'split/5555555-6666666',
-    ].filter((b) => b !== 'rewrite/3333333-4444444' && b !== 'split/5555555-6666666').sort());
+      'feature/x', 'main', 'rebase/1111111-2222222',
+    ].sort());
     assert.equal(repo.git(['rev-parse', '--abbrev-ref', 'HEAD']), 'rebase/1111111-2222222');
   } finally {
     repo.cleanup();
