@@ -20,6 +20,17 @@ A commit is atomic when it is one logical unit of change:
 Hunks are out of scope: the partition is file-level only. A file cannot be
 divided; if a file mixes concerns, keep it in the group where it matters most.
 
+A rename (`R` row in the change table) is one unit: its old and new path must
+land in the same group. Name either side of the pair; do not split a pair
+across groups.
+
+## Buckets
+
+File extensions give the default partition. `.md` files (markdown, docs,
+system prompts) are their own bucket — never fold them into a code group.
+The task line carries `Default buckets: …` with that default grouping; use it
+as the starting partition and only deviate when the diff gives a clear reason.
+
 ## Task
 
 1. Run `git show <hash>` with the bash tool to inspect the change.

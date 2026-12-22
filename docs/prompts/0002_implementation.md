@@ -16,8 +16,8 @@ Supersedes the range semantics in 0001 (inclusive START, single hash = `SHA^..HE
 |---|---|---|
 | Q1 | Placement | standalone `scripts/commit-splitter.ts` |
 | Q2 | Target | range; per-commit atomicity check; each commit kept-atomic or split into groups |
-| Q3 | Grouping | model proposes semantic groups (guidance: code→tests→docs), file partition enforced exactly-once |
-| Q4 | Granularity | file-level only (hunks out of scope) |
+| Q3 | Grouping | model proposes semantic groups (guidance: code→tests→docs), file partition enforced exactly-once; `.md` is its own default bucket (extension-based `defaultGroups` hint in the task line) |
+| Q4 | Granularity | file-level only (hunks out of scope); a rename is one indivisible unit — both paths are paired via `-M` name-status and must land in one group |
 | Q5 | Agent call | one pi call per commit → JSON `{atomic, groups:[{files}]}` |
 | Q6 | Degenerate | one group = accepted |
 | Q7 | Apply | checkout produced branch (`split/…`, `rewrite/…`, `rebase/…`) |
