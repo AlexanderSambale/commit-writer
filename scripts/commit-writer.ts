@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Rewrite commit messages in a range to `type(scope)?: :gitmoji: subject`
-// (conventional commits + gitmoji) via a noninteractive pi agent.
+// Rewrite commit messages in a range to `type(scope)?: subject`
+// (conventional commits) via a noninteractive pi agent.
 // TypeScript port of the original commit-writer.sh; run with node >= 22.6
 // (native type stripping, no build step): node commit-writer.ts ...
 //
@@ -117,10 +117,10 @@ function main(): void {
       usage();
     } else if (!start) {
       start = a;
-    } else if (!end) {
-      end = a;
-    } else {
+    } else if (end) {
       usage();
+    } else {
+      end = a;
     }
   }
   if (!model) die('--model is required');
@@ -137,7 +137,6 @@ function main(): void {
   const template = '.pi/agent/prompts/commit-rewrite.md';
   if (!existsSync(template)) die(`prompt template missing: ${template}`);
   if (!existsSync('scripts/commitlint.config.ts')) die('scripts/commitlint.config.ts missing');
-  if (!existsSync('scripts/gitmoji-check.ts')) die('scripts/gitmoji-check.ts missing');
 
   // Preflight lint tools; npx fetches @commitlint/cli once, then it is cached.
   const pre = spawnSync('npx', ['-y', '@commitlint/cli@21', '--version']);
@@ -166,31 +165,27 @@ function main(): void {
   const ctxDir = mkdtempSync(join(tmpdir(), 'commit-writer-'));
   const ctxFile = join(ctxDir, 'context.txt');
 
-  // lintCheck: run commitlint + gitmoji on a message; collect combined errors.
+  // lintCheck: run commitlint on a message; return its errors.
   function lintCheck(msg: string): { ok: true } | { ok: false; errors: string } {
-    let errs = '';
     const cl = spawnSync(
       'npx',
       ['-y', '@commitlint/cli@21', '--config', 'scripts/commitlint.config.ts'],
       { input: `${msg}\n`, encoding: 'utf8' },
     );
-    if (cl.status !== 0) errs += `commitlint: ${(cl.stdout + cl.stderr).trim()}\n`;
-    const gm = spawnSync(process.execPath, ['scripts/gitmoji-check.ts', msg.split('\n')[0]], {
-      encoding: 'utf8',
-    });
-    if (gm.status !== 0) errs += (gm.stdout + gm.stderr).trim() + '\n';
-    return errs ? { ok: false, errors: errs } : { ok: true };
+    if (cl.status !== 0) return { ok: false, errors: (cl.stdout + cl.stderr).trim() };
+    return { ok: true };
   }
 
   // stripFences: drop surrounding ``` fence lines if the model added them.
   function stripFences(text: string): string {
-    if (text.startsWith('```')) {
-      text = text.slice(3);
-      const nl = text.indexOf('\n');
-      if (nl >= 0) text = text.slice(nl + 1);
+    let out = text;
+    if (out.startsWith('```')) {
+      out = out.slice(3);
+      const nl = out.indexOf('\n');
+      if (nl >= 0) out = out.slice(nl + 1);
     }
-    if (text.endsWith('\n```')) text = text.slice(0, -3);
-    return text;
+    if (out.endsWith('\n```')) out = out.slice(0, -3);
+    return out;
   }
 
   // pi round: round 1 passes "none"; later rounds pass the context file path.

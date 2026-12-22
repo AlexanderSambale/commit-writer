@@ -1,4 +1,4 @@
-// commitlint rules: conventional type + gitmoji header shape, body line length,
+// commitlint rules: conventional type header shape, body line length,
 // and: a `!` breaking marker requires a BREAKING CHANGE: footer.
 // Loaded by commitlint via jiti (TypeScript config supported).
 
@@ -19,8 +19,8 @@ function hasBreakingFooter(parsed: ParsedCommit): boolean {
 export default {
   parserPreset: {
     parserOpts: {
-      headerPattern: /^(\w+)(?:\(([a-z0-9-]+)\))?(!?): :([a-z0-9_+-]+): (.+)$/,
-      headerCorrespondence: ['type', 'scope', 'breakmark', 'gitmoji', 'subject'],
+      headerPattern: /^(\w+)(?:\(([a-z0-9-]+)\))?(!?): (.+)$/,
+      headerCorrespondence: ['type', 'scope', 'breakmark', 'subject'],
     },
     defaultRules: [],
   },
