@@ -283,6 +283,9 @@ test('wrapper produces rebase/… and keeps split/… and squash/… in place', 
     const r = runScript(repo, 'commit-rebase.ts', ['--model', 'm', commit]);
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /summary: rebase\//);
+    assert.match(r.stdout, /1 original → 3 split commits → 3 rewritten/);
+    assert.match(r.stdout, /intermediate: split\/.* \(left in place\)/);
+    assert.match(r.stdout, /intermediate: squash\/.* \(left in place\)/);
     const rebase = /summary: (rebase\/\S+)/.exec(r.stdout)![1];
     assert.equal(repo.git(['rev-list', '--count', `${base}..${rebase}`]), '3');
     assert.equal(repo.git(['diff', '--name-only', commit, rebase]), '');
