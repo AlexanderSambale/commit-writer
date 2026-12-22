@@ -1,8 +1,15 @@
-// commitlint rules: conventional type header shape, body line length,
+// commitlint rules: conventional type, gitmoji header shape, body line length,
 // and: a `!` breaking marker requires a BREAKING CHANGE: footer.
+// scripts/gitmoji-insert.ts inserts the code by rules; the `gitmoji-shape` rule
+// here is what the repair loop sees when a header is missing or malformed.
+// Note: commitlint v21 ignores object-form parserPreset.headerPattern, so the
+// shape is enforced as an explicit rule, not via the parser.
 // Loaded by commitlint via jiti (TypeScript config supported).
 
+const HEADER = /^(\w+)(?:\(([a-z0-9-]+)\))?(!?): :([a-z0-9_+-]+): (.+)$/;
+
 type ParsedCommit = {
+  header?: string | null;
   breakmark?: string | null;
   footer?: string | null;
   notes?: Array<{ title?: string; text?: string }>;
@@ -17,13 +24,6 @@ function hasBreakingFooter(parsed: ParsedCommit): boolean {
 }
 
 export default {
-  parserPreset: {
-    parserOpts: {
-      headerPattern: /^(\w+)(?:\(([a-z0-9-]+)\))?(!?): (.+)$/,
-      headerCorrespondence: ['type', 'scope', 'breakmark', 'subject'],
-    },
-    defaultRules: [],
-  },
   rules: {
     'type-enum': [
       2,
@@ -32,10 +32,21 @@ export default {
     ],
     'body-max-line-length': [2, 'always', 72],
     'breaking-requires-footer': [2, 'always'],
+    'gitmoji-shape': [2, 'always'],
   },
   plugins: [
     {
       rules: {
+        'gitmoji-shape': (parsed: ParsedCommit): [boolean, string] => {
+          const header = String(parsed.header ?? '').trim();
+          if (HEADER.test(header)) return [true, ''];
+          return [
+            false,
+            `header must read "type(scope)?: :gitmoji: subject" — exactly one :code: `
+              + `between the colon and the subject, e.g. "feat(auth): :sparkles: add login"; `
+              + `got: ${JSON.stringify(header)}`,
+          ];
+        },
         'breaking-requires-footer': (parsed: ParsedCommit): [boolean, string] => {
           if (parsed.breakmark !== '!') return [true, ''];
           if (hasBreakingFooter(parsed)) return [true, ''];

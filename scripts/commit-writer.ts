@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Rewrite commit messages in a range to `type(scope)?: subject`
-// (conventional commits) via a noninteractive pi agent.
+// Rewrite commit messages in a range to `type(scope)?: :gitmoji: subject`
+// (conventional commits) via a noninteractive pi agent. The gitmoji is not
+// asked for: gitmoji-insert.ts places it by rules after generation.
 // TypeScript port of the original commit-writer.sh; run with node >= 22.6
 // (native type stripping, no build step): node commit-writer.ts ...
 //
@@ -15,6 +16,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, writeFileSync, rmSync, accessSync, constants } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { insertGitmoji } from './gitmoji-insert.ts';
 
 // Minimal ambient declarations (no @types/node in this repo; node strips types at runtime).
 declare const process: {
@@ -155,11 +158,14 @@ function main(): void {
   const commits = git(['rev-list', '--reverse', range]).split('\n').filter(Boolean);
   if (commits.length === 0) die('range is empty');
 
+  const changedFiles = new Map<string, string[]>();
   for (const c of commits) {
     // rev-list --parents -n 1: <commit> <parent...> — more than 2 words = merge.
     if (git(['rev-list', '--parents', '-n', '1', c]).split(/\s+/).length > 2) {
       die(`linear history required: merge commit ${c} in range`);
     }
+    changedFiles.set(c, git(['show', '--name-only', '--format=', '--no-renames', c])
+      .split('\n').filter(Boolean));
   }
 
   const ctxDir = mkdtempSync(join(tmpdir(), 'commit-writer-'));
@@ -212,6 +218,7 @@ function main(): void {
         msg = stripFences(pi(c, ctxFile));
       }
       if (!msg) die(`empty generation for commit ${c} (round ${round})`);
+      msg = insertGitmoji(msg, changedFiles.get(c) ?? []);
       const lint = lintCheck(msg);
       if (lint.ok) {
         messages.push(msg);
