@@ -21,7 +21,7 @@ function runCleanup(repo: FixtureRepo, args: string[] = []) {
 function seedBranches(repo: FixtureRepo): void {
   write(repo.dir, 'a.txt', 'a\n');
   commitAll(repo, 'init');
-  for (const b of ['main', 'rebase/1111111-2222222', 'rewrite/3333333-4444444', 'split/5555555-6666666', 'feature/x']) {
+  for (const b of ['rebase/1111111-2222222', 'rewrite/3333333-4444444', 'split/5555555-6666666', 'feature/x']) {
     repo.git(['branch', b]);
   }
   repo.git(['checkout', '-q', 'rebase/1111111-2222222']);
