@@ -61,12 +61,50 @@ export function repoRoot(): string {
   return git(['rev-parse', '--show-toplevel']);
 }
 
+// Change: one name-status row of a commit. Renames/copies keep both paths so a
+// partition can treat the pair as one indivisible unit.
+export interface Change {
+  status: string; // 'A' | 'M' | 'D' | 'R' | 'C' | ...
+  path: string; // destination (or the only path for non-renames)
+  oldPath?: string; // source for renames and copies
+}
+
+const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+
+// parentTreeArg: diff anchor for `sha`; an empty tree for a root commit.
+function parentTreeArg(sha: string): string {
+  return `${parentOf(sha) || EMPTY_TREE}`;
+}
+
+// parseNameStatus: `-z --name-status` bytes -> Change list.
+// Rows are NUL-separated; rename/copy rows carry a second path token.
+function parseNameStatus(raw: string): Change[] {
+  const tokens = raw.split('\0').filter((t) => t.length > 0);
+  const out: Change[] = [];
+  for (let i = 0; i < tokens.length;) {
+    const status = tokens[i++];
+    if (status.startsWith('R') || status.startsWith('C')) {
+      out.push({ status, oldPath: tokens[i++], path: tokens[i++] });
+    } else {
+      out.push({ status, path: tokens[i++] });
+    }
+  }
+  return out;
+}
+
+// changesOf: name-status rows of a commit, rename-aware (`-M`), root-safe.
+export function changesOf(sha: string): Change[] {
+  const raw = git([
+    'diff-tree', '-r', '--no-commit-id', '--name-status', '-M', '-z',
+    parentTreeArg(sha), sha,
+  ]);
+  return parseNameStatus(raw);
+}
+
 // changedFiles: paths touched by one commit (works for the root commit too).
+// One entry per involved path: a rename contributes both source and target.
 export function changedFiles(sha: string): string[] {
-  return git(['show', '--name-only', '--format=', '--no-renames', sha])
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
+  return changesOf(sha).flatMap((c) => (c.oldPath ? [c.oldPath, c.path] : [c.path]));
 }
 
 // parentOf: single parent sha, or '' for a root commit.
