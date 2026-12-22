@@ -16,8 +16,9 @@ your current branch and working tree are never touched.
 All three are plain TypeScript run directly by Node — **no build step**.
 Node ≥ 22.6 is required (native type stripping). This repo ships Node 26.
 
-The generator depends on the prompt template at
-`.pi/agent/prompts/commit-rewrite.md`; keep it in place.
+The generator appends the system-prompt file
+`system-prompts/commit-rewrite.md` to the agent via
+`pi --append-system-prompt`; keep it in place.
 
 ## Prerequisites
 
@@ -192,5 +193,5 @@ echo "feat(auth): :sparkles: add login endpoint" \
 - **`START is not an ancestor of END`** — bad range; verify with `git log`.
 - **`commit … failed lint after 3 rounds`** — inspect the errors; you can fix
   the message manually on the produced branch, or re-run with a stronger model.
-- **`prompt template missing`** — restore
-  `.pi/agent/prompts/commit-rewrite.md`.
+- **`system prompt missing`** — restore
+  `system-prompts/commit-rewrite.md`.
