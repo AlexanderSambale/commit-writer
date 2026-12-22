@@ -71,6 +71,10 @@ export const GITMOJI_THRESHOLD = 5;
 const THRESHOLD_MARGIN = 2;
 const WILDCARD_RANK = 20;
 
+// The header type is evidence too: bump its own gitmoji so a `docs:` header
+// with a test-touching diff still resolves to :memo:.
+const TYPE_BONUS = 3;
+
 type Rule = {
   code: string;
   // Weight of a path hit, and of a message hit; 0 = clue not scored.
@@ -101,7 +105,6 @@ const RULES: Rule[] = [
   { code: 'hammer', path: 3, text: 4, pathRe: /(^|\/)(scripts|bin)\//i, textRe: /\b(script|scripts|tooling|tool|cli|bin|bootstrap)\b/i },
   { code: 'bug', path: 0, text: 6, textRe: /\b(fix(es|ed|ing)?|bug|hotfix|crash|error|broken|regression)\b/i },
   { code: 'zap', path: 0, text: 6, textRe: /\b(perf(ormance)?|optimize|optimise|latency|throughput|speed\s*up|faster)\b/i },
-  { code: 'cleaning', path: 0, text: 5, textRe: /\b(clean(up)?|tidy|lint|format(ting)?|whitespace|dead\s+code)\b/i },
   { code: 'wrench', path: 2, text: 0, pathRe: /\.(json|ya?ml|toml|ini|cfg|conf|properties)$|(^|\/)[^/]*config[^/]*\.[a-z]+$/, wildcard: true },
 ];
 
@@ -147,6 +150,10 @@ export function pickGitmoji(
   if (type === 'revert') return 'rewind';
   if (breaking) return 'boom';
   const scores = scoreOf(message, files);
+  // The declared type is itself evidence: a `docs:` header whose diff also
+  // touches tests keeps `:memo:`. Bump the type's own code so it competes.
+  const own = TYPE_DEFAULTS[type];
+  if (own && scores.has(own)) scores.set(own, (scores.get(own) ?? 0) + TYPE_BONUS);
   const winner = bestRule(scores);
   if (existing) {
     const total = scores.get(existing) ?? 0;
