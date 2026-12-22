@@ -16,7 +16,7 @@ import { existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { parseArgs, usageLine } from './lib/args.ts';
+import { parseArgs } from './lib/args.ts';
 import { parsePlanStrict, validatePlan } from './lib/squash.ts';
 import type { CommitInfo, SquashPlan } from './lib/squash.ts';
 import type { Change } from './lib/git.ts';
@@ -209,9 +209,17 @@ export function runSquash(opts: SquashOpts): SquashResult {
   }
 }
 
+// usage: squash CLI has no -v (diffs are always shown to the agent).
+function squashUsage(): string {
+  return `usage: ${NAME} --model <pattern> [--thinking <level>] <START> [END]`;
+}
+
 function main(): void {
   const argv = process.argv.slice(2);
-  if (argv.includes('-h') || argv.includes('--help')) throw new CodedError(usageLine(NAME), 2);
+  if (argv.includes('-h') || argv.includes('--help')) throw new CodedError(squashUsage(), 2);
+  if (argv.includes('-v') || argv.includes('--verbose')) {
+    throw new CodedError('unknown flag: -v (diffs are always shown)', 2);
+  }
   const args = parseArgs(NAME, argv);
   preflight();
   const range = resolveRange(args.start, args.end || 'HEAD');
