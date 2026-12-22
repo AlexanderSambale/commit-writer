@@ -251,35 +251,26 @@ test('writer repair loop excludes gitmoji on the pre-insertion lint', () => {
   } finally { repo.cleanup(); }
 });
 
-// fakePiSquashPlan: a pi shim that answers the splitter's plan, then computes
-// a squash plan from the split branch's actual SHAs (read from the task text
-// is not possible — the squash protocol lists them in the user message), then
-// answers writer messages.
-function fakePiSquashPlan(repo: FixtureRepo, splitPlan: string, writerReplies: string[]): void {
+// fakePiSplitAndWrite: a pi shim that answers the splitter's plan (idx 0) and
+// then serves writer messages (idx 1+) from the canned queue.
+function fakePiSplitAndWrite(repo: FixtureRepo, splitPlan: string, writerReplies: string[]): void {
   const body = `#!/usr/bin/env node
 const { readFileSync, writeFileSync } = require('node:fs');
-const { execFileSync } = require('node:child_process');
 const q = JSON.parse(readFileSync(${JSON.stringify(join(repo.shims, 'pi-queue.json'))}, 'utf8'));
 const idx = Number(readFileSync(${JSON.stringify(join(repo.shims, 'pi-count'))}, 'utf8') || 0);
 writeFileSync(${JSON.stringify(join(repo.shims, 'pi-count'))}, String(idx + 1));
 if (idx === 0) { process.stdout.write(${JSON.stringify(splitPlan)}); process.exit(0); }
-if (idx === 1) {
-  const shas = execFileSync('git', ['rev-list', '--reverse', 'HEAD~3..HEAD']).toString().trim().split('\\n');
-  process.stdout.write(JSON.stringify({ commits: shas.map((s) => [s]) }));
-  process.exit(0);
-}
-const out = q[Math.min(idx - 2, q.length - 1)];
-process.stdout.write(out);
+process.stdout.write(q[Math.min(idx - 1, q.length - 1)]);
 `;
   repo.writeShim('pi', body);
   write(repo.shims, 'pi-queue.json', JSON.stringify(writerReplies));
   write(repo.shims, 'pi-count', '0');
 }
 
-test('wrapper produces rebase/… and keeps split/… and squash/… in place', () => {
+test('wrapper produces rebase/… and keeps split/… in place', () => {
   const { repo, base, commit } = setupSplitRepo();
   try {
-    fakePiSquashPlan(repo,
+    fakePiSplitAndWrite(repo,
       JSON.stringify({ atomic: false, groups: [
         { files: ['code.ts'] }, { files: ['code.test.ts'] }, { files: ['README.md'] },
       ] }),
@@ -291,14 +282,14 @@ test('wrapper produces rebase/… and keeps split/… and squash/… in place', 
     assert.match(r.stdout, /summary: rebase\//);
     assert.match(r.stdout, /1 original → 3 split commits → 3 rewritten/);
     assert.match(r.stdout, /intermediate: split\/.* \(left in place\)/);
-    assert.match(r.stdout, /intermediate: squash\/.* \(left in place\)/);
+    assert.doesNotMatch(r.stdout, /squash\//);
     const rebase = /summary: (rebase\/\S+)/.exec(r.stdout)![1];
     assert.equal(repo.git(['rev-list', '--count', `${base}..${rebase}`]), '3');
     assert.equal(repo.git(['diff', '--name-only', commit, rebase]), '');
     const branches = repo.git(['branch', '--list']).split('\n')
       .map((s) => s.replace(/^[*+]\s+/, '').trim()).filter(Boolean);
     assert.ok(branches.some((b) => b.startsWith('split/')), `split branch missing: ${branches}`);
-    assert.ok(branches.some((b) => b.startsWith('squash/')), `squash branch missing: ${branches}`);
+    assert.ok(!branches.some((b) => b.startsWith('squash/')), `unexpected squash branch: ${branches}`);
     assert.ok(branches.includes(rebase));
     assert.equal(repo.git(['rev-parse', '--abbrev-ref', 'HEAD']), rebase);
   } finally { repo.cleanup(); }
