@@ -40,7 +40,10 @@ const header = process.argv[2] ?? '';
 const match = HEADER_PATTERN.exec(header);
 
 if (!match) {
-  fail(`header does not match "type(scope)?: :gitmoji: subject": ${JSON.stringify(header)}`);
+  fail(
+    `header must be "type(scope)!: :gitmoji: subject" — the colon after type/scope is ` +
+      `mandatory, never a bare space: ${JSON.stringify(header)}`,
+  );
 }
 const code = match[4];
 const subject = match[5];
