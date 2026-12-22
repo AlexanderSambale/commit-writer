@@ -26,6 +26,7 @@ One header line, then optionally a blank line and a body:
 - subject: English, imperative mood ("add", not "added"/"adds"/"adding"), at most 72 chars, no trailing period.
 - body: only when the why is non-obvious, breaking, or needs migration notes; wrap lines at 72 chars; bullets use `-`.
 - Never: "this commit", first/second person, AI attribution, restating file names the scope already covers.
+- Never emit an emoji or a `:gitmoji:` code — one is inserted by a script afterwards, by rules.
 
 ## Output
 

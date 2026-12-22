@@ -9,8 +9,8 @@ your current branch and working tree are never touched.
 
 | File | Role | Run as |
 |---|---|---|
-| `commit-writer.ts` | Orchestrator: generates + lints + rebuilds the range | `node scripts/commit-writer.ts …` |
-| `gitmoji-check.ts` | Validates one header line against the gitmoji allowlist | `node scripts/gitmoji-check.ts "<header>"` |
+| `commit-writer.ts` | Orchestrator: generates + inserts gitmoji + lints + rebuilds the range | `node scripts/commit-writer.ts …` |
+| `gitmoji-insert.ts` | Rule-based gitmoji insertion into one header (last step, no model) | `node scripts/gitmoji-insert.ts <SHA> < message.txt` |
 | `commitlint.config.ts` | commitlint rules (type enum + header shape + body width + breaking footer) | loaded by `@commitlint/cli` |
 
 All three are plain TypeScript run directly by Node — **no build step**.
@@ -41,28 +41,41 @@ type(scope)?: :gitmoji: subject
   `test`, `build`, `ci`, `chore`, `revert`.
 - **scope** — optional, one lowercase word `[a-z0-9-]+` in parentheses.
 - **`!`** — only directly before the colon, for breaking changes.
-- **gitmoji** — exactly one `:code:` from the allowlist in `gitmoji-check.ts`.
+- **gitmoji** — exactly one `:code:`, inserted by `gitmoji-insert.ts` (never written by the model).
 - **subject** — English, imperative mood, ≤ 72 chars, no trailing period.
 - **body** — optional, after a blank line, lines ≤ 72 chars.
 
-### Suggested type → gitmoji pairings
+### How the gitmoji is chosen
 
-| type | common gitmoji |
+`gitmoji-insert.ts` decides by rules, first match wins:
+
+| order | signal | gitmoji |
+|---|---|---|
+| 1 | `type: revert` | `:rewind:` |
+| 2 | `!` in the header | `:boom:` |
+| 3 | changed paths (table below) | per rule |
+| 4 | type default | `feat`→`sparkles`, `fix`→`bug`, `docs`→`memo`, `style`→`art`, `refactor`→`recycle`, `perf`→`zap`, `test`→`white_check_mark`, `build`→`package`, `ci`→`green_heart`, `chore`→`wrench` |
+
+Path rules, in evaluation order:
+
+| paths | gitmoji |
 |---|---|
-| feat | `:sparkles:` `:rocket:` `:tada:` |
-| fix | `:bug:` `:ambulance:` |
-| docs | `:memo:` `:page_facing_up:` |
-| style | `:art:` `:lipstick:` |
-| refactor | `:recycle:` `:rewind:` |
-| perf | `:zap:` `:chart_with_upwards_trend:` |
-| test | `:white_check_mark:` `:test_tube:` |
-| build | `:package:` `:truck:` |
-| ci | `:green_heart:` |
-| chore | `:wrench:` `:pencil2:` |
-| revert | `:rewind:` `:poop:` |
-
-The canonical allowlist lives in `gitmoji-check.ts` (`ALLOWED`). Read it if
-unsure — an unknown code is rejected.
+| `.gitignore` | `:see_no_evil:` |
+| `LICENSE` / `COPYING` / `NOTICE` | `:page_facing_up:` |
+| `.sops.yaml`, `*.pem`, `*.key`, `secrets/`, `.env*` | `:closed_lock_with_key:` |
+| `migrations/` | `:card_file_box:` |
+| `*.snap`, `__snapshots__/` | `:camera_flash:` |
+| `.github/workflows/` + `ci:` | `:construction_worker:` |
+| `.github/workflows/` + `fix:` | `:green_heart:` |
+| any CI config (workflows, `.circleci/`, `.gitlab-ci.yml`) | `:green_heart:` |
+| lockfiles (`package-lock.json`, `flake.lock`, `go.sum`, …) | `:pushpin:` |
+| `Dockerfile`, `compose.yml`, `flake.nix`, `*.tf`, `k8s/`, `helm/` | `:bricks:` |
+| `i18n/`, `locales/`, `*.po`, `*.pot` | `:globe_with_meridians:` |
+| `*.d.ts`, `types/` | `:label:` |
+| `tests/`, `*.test.*`, `*.spec.*`, `test_*.py` | `:white_check_mark:` |
+| `*.md`, `docs/`, `README` | `:memo:` |
+| `scripts/`, `bin/` | `:hammer:` |
+| any config file (`*.json`, `*.yaml`, `*.toml`, `*config*`) | `:wrench:` |
 
 ## `commit-writer.ts` — rewrite a range
 
@@ -83,10 +96,10 @@ Behavior:
 - **Root commit as `START`** is handled (rewrites history up to `END`).
 - **Merge commit anywhere in range** → refused before any work
   ("linear history required").
-- For each commit the agent generates a message, lints it
-  (`@commitlint/cli` + `gitmoji-check.ts`), and retries with the lint errors
-  fed back, **up to 3 rounds**. Exhausted → exit 1 with the offending commit
-  and errors.
+- For each commit the agent generates a message, `gitmoji-insert.ts` adds the
+  gitmoji by rules, commitlint lints the result, and the loop retries with the
+  lint errors fed back, **up to 3 rounds**. Exhausted → exit 1 with the
+  offending commit and errors.
 - Rebuilt commits preserve **author/committer identity and dates**; no signing.
 - Result lands on a forced branch **`rewrite/<start7>-<end7>`**; `HEAD` stays
   where it is. Re-running is safe — the branch ref is overwritten.
@@ -120,18 +133,26 @@ node scripts/commit-writer.ts --model swift-qwen4 abc1234
 node scripts/commit-writer.ts --model swift-qwen4 --thinking high v1.2.0 HEAD
 ```
 
-## `gitmoji-check.ts` — validate one header
+## `gitmoji-insert.ts` — insert the gitmoji (last step)
 
-Standalone check of a single header line (not a whole message):
+Deterministic post-processing: the model never picks a gitmoji, the script does.
+It strips any `:code:` the model did emit and writes exactly one computed code,
+so the step is idempotent and safe to re-run.
 
 ```bash
-node scripts/gitmoji-check.ts "feat(auth): :sparkles: add login endpoint"
+# from a commit: paths come from git, message on stdin
+node scripts/gitmoji-insert.ts abc1234 <<< "feat(auth): add login endpoint"
+# feat(auth): :sparkles: add login endpoint
+
+# without git
+node scripts/gitmoji-insert.ts --files src/i18n/en.json --header "feat: add de locale"
+# feat: :globe_with_meridians: add de locale
 ```
 
-- Exit `0` → header is valid.
-- Exit `1` → error on stderr (shape mismatch, unknown gitmoji code, or subject
-  over 72 chars). This is the same check the repair loop feeds back to the
-  agent.
+- Exit `0` → message with gitmoji on stdout; body preserved verbatim.
+- Exit `1` → git error; exit `2` → usage.
+- A header it cannot parse is passed through untouched, so commitlint — not
+  this script — reports the shape error to the repair loop.
 
 ## `commitlint.config.ts` — rules
 
@@ -141,8 +162,9 @@ Loaded by `@commitlint/cli` via jiti. Enforces:
 - `body-max-line-length` — 72.
 - `breaking-requires-footer` — a `!` in the header requires a `BREAKING CHANGE:`
   (or `BREAKING-CHANGE:`) footer; a body bullet like `- Breaking:` does not count.
-- A `parserPreset.headerPattern` matching the contract, so the message is
-  parsed as `type / scope / breakmark / gitmoji / subject`.
+- `gitmoji-shape` — header must read `type(scope)?: :gitmoji: subject`. commitlint
+  v21 ignores an object-form `parserPreset.headerPattern`, so the shape is an
+  explicit rule instead.
 
 You normally don't invoke this directly; `commit-writer.ts` runs commitlint
 with `--config scripts/commitlint.config.ts`. To lint a message by hand:
