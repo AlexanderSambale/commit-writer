@@ -103,6 +103,15 @@ test('parsePlan throws on an invalid partition', () => {
   assert.throws(() => parsePlan('{"atomic":false,"groups":[{"files":["a"]}]}', units('a', 'b')));
 });
 
+test('planFromDecision expands a rename named by one side to both paths', () => {
+  const raw = '{"atomic":false,"groups":[{"files":["code.ts"]},{"files":["old.ts"]}]}';
+  const d = parseDecision(raw);
+  if (d.ok) assert.deepEqual(
+    planFromDecision(d.decision, [renameUnit('old.ts', 'new.ts'), ...units('code.ts')]).groups,
+    [['code.ts'], ['old.ts', 'new.ts']],
+  );
+});
+
 test('unitsFromChanges pairs a rename into one unit', () => {
   const changes: Change[] = [
     { status: 'M', path: 'code.ts' },

@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { makeRepo, write, commitAll } from './fixture.ts';
@@ -88,6 +89,78 @@ test('splitter splits a mixed commit into 3 wip commits, tree preserved', () => 
     assert.deepEqual(msgs, ['wip', 'wip', 'wip']);
     assert.equal(repo.git(['diff', '--name-only', commit, branch]), '');
     assert.equal(repo.git(['rev-parse', '--abbrev-ref', 'HEAD']), branch);
+  } finally { repo.cleanup(); }
+});
+
+test('splitter keeps a rename pair inside one split group (4948ce4 shape)', () => {
+  const repo = makeRepo();
+  try {
+    repo.installScriptFiles();
+    write(repo.dir, '.gitignore', 'system-prompts/\nscripts/\n');
+    write(repo.dir, 'docs/.keep', '');
+    write(repo.dir, '.pi/agent/prompts/commit-rewrite.md', '# rules\n');
+    write(repo.dir, 'code.ts', 'old\n');
+    const base = commitAll(repo, 'init');
+    repo.git(['mv', '.pi/agent/prompts/commit-rewrite.md', 'docs/commit-rewrite.md']);
+    write(repo.dir, 'code.ts', 'new\n');
+    const commit = commitAll(repo, 'refactor + docs move');
+    fakePi(repo, [
+      JSON.stringify({ atomic: false, groups: [
+        { files: ['code.ts'] },
+        { files: ['.pi/agent/prompts/commit-rewrite.md'] }, // one side names the pair
+      ] }),
+    ]);
+    const r = runScript(repo, 'commit-splitter.ts', ['--model', 'm', '-v', commit]);
+    assert.equal(r.status, 0, r.stderr);
+    const branch = /branch: (\S+)/.exec(r.stdout)![1];
+    const count = repo.git(['rev-list', '--count', `${base}..${branch}`]);
+    assert.equal(count, '2');
+    assert.equal(repo.git(['diff', '--name-only', commit, branch]), '');
+    // the split must not leave a dangling delete: every group commit carries
+    // the rename pair whole, so the final tree sees R100, not D + A
+    const last = repo.git(['rev-list', '-n', '1', branch]);
+    assert.deepEqual(repo.git(['diff', '--name-status', '-M', `${base}`, last]).split('\n').sort(),
+      ['M\tcode.ts', 'R100\t.pi/agent/prompts/commit-rewrite.md\tdocs/commit-rewrite.md']
+        .sort());
+  } finally { repo.cleanup(); }
+});
+
+test('splitter rejects a rename torn across groups, then repairs', () => {
+  const repo = makeRepo();
+  try {
+    repo.installScriptFiles();
+    write(repo.dir, '.gitignore', 'system-prompts/\nscripts/\n');
+    write(repo.dir, 'old.md', '# a\n');
+    commitAll(repo, 'init');
+    repo.git(['mv', 'old.md', 'new.md']);
+    const commit = commitAll(repo, 'move a doc');
+    fakePi(repo, [
+      JSON.stringify({ atomic: false, groups: [
+        { files: ['old.md'] }, { files: ['new.md'] },
+      ] }),
+      JSON.stringify({ atomic: false, groups: [{ files: ['old.md', 'new.md'] }] }),
+    ]);
+    const r = runScript(repo, 'commit-splitter.ts', ['--model', 'm', '-v', commit]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /rename pair split across groups/);
+  } finally { repo.cleanup(); }
+});
+
+test('splitter task line carries the markdown bucket hint', () => {
+  const { repo, commit } = setupSplitRepo();
+  try {
+    repo.writeShim('pi', `#!/usr/bin/env node
+require('node:fs').appendFileSync(${JSON.stringify(join(repo.shims, 'pi-argv.jsonl'))},
+  JSON.stringify(process.argv.slice(2)) + '\\n');
+process.stdout.write(${JSON.stringify(JSON.stringify({ atomic: true }))});
+`);
+    const r = runScript(repo, 'commit-splitter.ts', ['--model', 'm', commit]);
+    assert.equal(r.status, 0, r.stderr);
+    const raw = readFileSync(join(repo.shims, 'pi-argv.jsonl'), 'utf8');
+    const task = JSON.parse(raw.trim().split('\n')[0]).at(-1);
+    const bucket = /Default buckets: .*?\. Repair context:/.exec(task)![0];
+    assert.match(bucket, /group \d+: README\.md(;|\.|$)/);
+    assert.doesNotMatch(bucket.split(';').find((s) => s.includes('README.md'))!, /code\./);
   } finally { repo.cleanup(); }
 });
 
