@@ -61,9 +61,24 @@ function changeTable(changes: Change[]): string {
     .join('\n');
 }
 
-// commitBlock: one commit's full context for the agent: SHA, message,
-// name-status table and the complete `git show` diff (always, uncapped).
+// COMMIT_BLOCK_MAX: per-commit diff budget. A 50-commit range carries ~180KB of
+// `git show` output, and a wide context plus the answer overflows the model's
+// output budget ("Response was truncated") on non-reasoning models. Truncated
+// slices are marked and sliced at a line boundary.
+const COMMIT_BLOCK_MAX = 2000;
+
+// truncateDiff: slice a diff to `max` bytes on a line boundary, marking it.
+function truncateDiff(diff: string, max: number): string {
+  if (diff.length <= max) return diff;
+  const cut = diff.lastIndexOf('\n', max);
+  const head = cut > 0 ? diff.slice(0, cut) : diff.slice(0, max);
+  return `${head}\n[truncated: ${diff.length - head.length} more bytes]`;
+}
+
+// commitBlock: one commit's context for the agent: SHA, message, name-status
+// table and a bounded `git show` diff.
 function commitBlock(sha: string, changes: Change[]): string {
+  const diff = git(['show', '--format=', '--no-color', sha]);
   return [
     `commit ${sha}`,
     'message:',
@@ -71,7 +86,7 @@ function commitBlock(sha: string, changes: Change[]): string {
     'changes:',
     changeTable(changes),
     'diff:',
-    git(['show', '--format=', '--no-color', sha]),
+    truncateDiff(diff, COMMIT_BLOCK_MAX),
   ].join('\n');
 }
 
