@@ -78,8 +78,9 @@ test('splitter splits a mixed commit into 3 wip commits, tree preserved', () => 
         { files: ['code.ts'] }, { files: ['code.test.ts'] }, { files: ['README.md'] },
       ] }),
     ]);
-    const r = runScript(repo, 'commit-splitter.ts', ['--model', 'm', commit]);
+    const r = runScript(repo, 'commit-splitter.ts', ['--model', 'm', '-v', commit]);
     assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /split \w{7} → 3 commits/);
     assert.match(r.stdout, /branch: split\//);
     assert.match(r.stdout, /\(1→3\)/);
     const branch = /branch: (\S+)/.exec(r.stdout)![1];
@@ -174,8 +175,9 @@ test('splitter keeps an atomic commit with its original message verbatim', () =>
   const { repo, commit } = setupSplitRepo();
   try {
     fakePi(repo, [JSON.stringify({ atomic: true })]);
-    const r = runScript(repo, 'commit-splitter.ts', ['--model', 'm', commit]);
+    const r = runScript(repo, 'commit-splitter.ts', ['--model', 'm', '-v', commit]);
     assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /skip \w{7} \(kept as-is\)/);
     assert.match(r.stdout, /kept commits/);
     const branch = /branch: (\S+)/.exec(r.stdout)![1];
     assert.equal(repo.git(['log', '-1', '--format=%B', branch]), 'do many things');
