@@ -31,11 +31,6 @@ const HEADER = /^(\w+)(?:\(([a-z0-9-]+)\))?(!?):\s*(.*)$/;
 // A gitmoji an earlier attempt may already have placed at the front of the subject.
 const EXISTING_CODE = /^:([a-z0-9_+-]+):\s*/;
 
-// capitalize: the subject's first letter is upper-cased here, before the linter
-// (commitlint `subject-capital`). Only ASCII lower-case is touched; a subject
-// already capitalized, or starting with a non-letter, is left alone.
-const capitalize = (subject: string): string =>
-  subject.replace(/^([a-z])/, (_m, c: string) => c.toUpperCase());
 
 const TYPE_DEFAULTS: Record<string, string> = {
   feat: 'sparkles',
@@ -269,7 +264,7 @@ export function insertGitmoji(
   if (!match) return message;
   const [, type, scope, breakmark, subject] = match;
   const existing = EXISTING_CODE.exec(subject)?.[1];
-  const stripped = capitalize(subject.replace(EXISTING_CODE, '').trim());
+  const stripped = subject.replace(EXISTING_CODE, '').trim();
   const fullText = `${stripped}${body}`;
   const breaking = breakmark === '!';
   const code = pickGitmoji(type, breaking, files, fullText, existing);
