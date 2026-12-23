@@ -22,7 +22,7 @@ import {
   CodedError, changedFiles, commitTree, git, hasCommand, identityOf, repoRoot, treeDiffEmpty,
   treeOf,
 } from './lib/git.ts';
-import { lintCheck, lintToolAvailable } from './lib/lint.ts';
+import { lintMessage, lintToolAvailable } from './lib/lint.ts';
 import { repairLoop, runPi, stripFences } from './lib/generate.ts';
 import { baseOf, resolveRange } from './lib/range.ts';
 import type { Range, RangeCommit } from './lib/range.ts';
