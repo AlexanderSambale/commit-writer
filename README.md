@@ -1,23 +1,33 @@
 # commit-scripts
 
-Rewrite git history with a noninteractive `pi` agent. All entrypoints are
-plain TypeScript run directly by Node (no build step). Every history command
+Rewrite git history with a noninteractive `pi` agent. Distributed as an npm
+package: install it and run the commands as binaries. Every history command
 builds new commits with `git commit-tree` on a fresh branch — the original
 branch is left untouched, HEAD is checked out to the result.
 
+## Install
+
+```bash
+npm install -g commit-scripts   # or: npm install --save-dev commit-scripts
+```
+
+This installs six binaries: `commit-splitter`, `commit-squash`,
+`commit-writer`, `commit-rebase`, `branch-cleanup`, `gitmoji-insert`.
+
 | Command | What it does |
 |---|---|
-| `scripts/commit-splitter.ts` | Split commits into atomic, file-level commits (no lint) |
-| `scripts/commit-squash.ts` | Squash/reorder commits via one ordered plan per range (no lint) |
-| `scripts/commit-writer.ts` | Rewrite messages to conventional-commit + gitmoji |
-| `scripts/commit-rebase.ts` | Wrapper: splitter, squash, then writer |
-| `scripts/branch-cleanup.ts` | Delete leftover `split/`, `squash/`, `rewrite/`, `rebase/` branches |
+| `commit-splitter` | Split commits into atomic, file-level commits (no lint) |
+| `commit-squash` | Squash/reorder commits via one ordered plan per range (no lint) |
+| `commit-writer` | Rewrite messages to conventional-commit + gitmoji |
+| `commit-rebase` | Wrapper: splitter, squash, then writer |
+| `branch-cleanup` | Delete leftover `split/`, `squash/`, `rewrite/`, `rebase/` branches |
+| `gitmoji-insert` | Insert one gitmoji into a conventional header (pure rules) |
 
 Full behavior and message rules: [docs/commit-scripts.md](docs/commit-scripts.md).
 
 ## Prerequisites
 
-- Node ≥ 22.6 on `PATH` (native type stripping).
+- Node ≥ 22.6 on `PATH`.
 - `pi` on `PATH`.
 - `git` on `PATH`, run inside a git repo.
 - `npx` able to fetch `@commitlint/cli@21` (writer and wrapper only).
@@ -36,9 +46,9 @@ Full behavior and message rules: [docs/commit-scripts.md](docs/commit-scripts.md
 ### Rewrite messages
 
 ```bash
-node scripts/commit-writer.ts --model swift-qwen4 HEAD~5 HEAD
-node scripts/commit-writer.ts --model swift-qwen4 abc1234
-node scripts/commit-writer.ts --model swift-qwen4 --thinking high v1.2.0 HEAD
+commit-writer --model swift-qwen4 HEAD~5 HEAD
+commit-writer --model swift-qwen4 abc1234
+commit-writer --model swift-qwen4 --thinking high v1.2.0 HEAD
 ```
 
 Result branch: `rewrite/<start7>-<end7>`.
@@ -46,8 +56,8 @@ Result branch: `rewrite/<start7>-<end7>`.
 ### Split into atomic commits
 
 ```bash
-node scripts/commit-splitter.ts --model swift-qwen4 HEAD~5 HEAD
-node scripts/commit-splitter.ts --model swift-qwen4 -v abc1234
+commit-splitter --model swift-qwen4 HEAD~5 HEAD
+commit-splitter --model swift-qwen4 -v abc1234
 ```
 
 Result branch: `split/<start7>-<end7>`. Split groups get the literal message
@@ -56,8 +66,8 @@ Result branch: `split/<start7>-<end7>`. Split groups get the literal message
 ### Squash and reorder commits
 
 ```bash
-node scripts/commit-squash.ts --model swift-qwen4 HEAD~5 HEAD
-node scripts/commit-squash.ts --model swift-qwen4 abc1234
+commit-squash --model swift-qwen4 HEAD~5 HEAD
+commit-squash --model swift-qwen4 abc1234
 ```
 
 Result branch: `squash/<start7>-<end7>`. One `pi` call for the whole range:
@@ -69,8 +79,8 @@ single-commit range skips `pi` entirely. No lint runs here.
 ### Split, squash, then rewrite (wrapper)
 
 ```bash
-node scripts/commit-rebase.ts --model swift-qwen4 HEAD~5 HEAD
-node scripts/commit-rebase.ts --model swift-qwen4 --thinking high -v abc1234
+commit-rebase --model swift-qwen4 HEAD~5 HEAD
+commit-rebase --model swift-qwen4 --thinking high -v abc1234
 ```
 
 Result branch: `rebase/<start7>-<end7>`. Intermediates `split/…` and
@@ -80,9 +90,9 @@ Result branch: `rebase/<start7>-<end7>`. Intermediates `split/…` and
 ### Clean up scratch branches
 
 ```bash
-node scripts/branch-cleanup.ts            # delete them
-node scripts/branch-cleanup.ts --dry-run  # list only (-n)
-node scripts/branch-cleanup.ts -v
+branch-cleanup            # delete them
+branch-cleanup --dry-run  # list only (-n)
+branch-cleanup -v
 ```
 
 Deletes every local `split/*`, `squash/*`, `rewrite/*`, `rebase/*` branch (force `-D`, so
@@ -93,8 +103,8 @@ No `--model`, no `pi`, no `npx`. Exit codes: `0` ok, `1` git error, `2` usage.
 ### Insert gitmoji only
 
 ```bash
-node scripts/gitmoji-insert.ts abc1234 <<< "feat(auth): add login endpoint"
-node scripts/gitmoji-insert.ts --files src/i18n/en.json --header "feat: add de locale"
+gitmoji-insert abc1234 <<< "feat(auth): add login endpoint"
+gitmoji-insert --files src/i18n/en.json --header "feat: add de locale"
 ```
 
 ### Lint a message by hand

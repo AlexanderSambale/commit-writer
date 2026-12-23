@@ -171,7 +171,7 @@ longer gets labeled by that path alone.
 ## `commit-writer.ts` — rewrite a range
 
 ```text
-node scripts/commit-writer.ts --model <pattern> [--thinking <level>] [-v] <START> [END]
+commit-writer --model <pattern> [--thinking <level>] [-v] <START> [END]
 ```
 
 | Arg | Meaning |
@@ -219,19 +219,19 @@ Confirm the diff is empty, review the log, then adopt the branch yourself
 
 ```bash
 # Rewrite the last 5 commits (both ends inclusive)
-node scripts/commit-writer.ts --model swift-qwen4 HEAD~5 HEAD
+commit-writer --model swift-qwen4 HEAD~5 HEAD
 
 # Rewrite from abc1234 through HEAD (single hash = SHA^..HEAD)
-node scripts/commit-writer.ts --model swift-qwen4 abc1234
+commit-writer --model swift-qwen4 abc1234
 
 # Rewrite from a tag to HEAD with extended thinking
-node scripts/commit-writer.ts --model swift-qwen4 --thinking high v1.2.0 HEAD
+commit-writer --model swift-qwen4 --thinking high v1.2.0 HEAD
 ```
 
 ## `commit-splitter.ts` — split a range into atomic commits
 
 ```text
-node scripts/commit-splitter.ts --model <pattern> [--thinking <level>] [-v] <START> [END]
+commit-splitter --model <pattern> [--thinking <level>] [-v] <START> [END]
 ```
 
 One `pi` call per commit: the agent inspects `git show <hash>` and returns
@@ -262,7 +262,7 @@ verify: git diff def5678..split/abc1234-def5678 (must be empty)
 ## `commit-squash.ts` — squash and reorder a range
 
 ```text
-node scripts/commit-squash.ts --model <pattern> [--thinking <level>] <START> [END]
+commit-squash --model <pattern> [--thinking <level>] <START> [END]
 ```
 
 **One `pi` call for the whole range** (a global view is needed to reorder).
@@ -305,7 +305,7 @@ review: git log --oneline def5678..squash/abc1234-def5678
 ## `commit-rebase.ts` — split, squash, then rewrite (wrapper)
 
 ```text
-node scripts/commit-rebase.ts --model <pattern> [--thinking <level>] [-v] <START> [END]
+commit-rebase --model <pattern> [--thinking <level>] [-v] <START> [END]
 ```
 
 Runs the three phases in-process: splitter → squasher → writer. Each phase
@@ -329,11 +329,11 @@ so the step is idempotent and safe to re-run.
 
 ```bash
 # from a commit: paths come from git, message on stdin
-node scripts/gitmoji-insert.ts abc1234 <<< "feat(auth): add login endpoint"
+gitmoji-insert abc1234 <<< "feat(auth): add login endpoint"
 # feat(auth): :sparkles: add login endpoint
 
 # without git
-node scripts/gitmoji-insert.ts --files src/i18n/en.json --header "feat: add de locale"
+gitmoji-insert --files src/i18n/en.json --header "feat: add de locale"
 # feat: :globe_with_meridians: add de locale
 ```
 
