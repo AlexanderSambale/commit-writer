@@ -91,12 +91,14 @@ function generateMessage(
 // reportChoice: -v diagnostic — the chosen gitmoji plus the top-3 scoreboard,
 // so a surprising pick can be traced to its signal. The winner is marked with
 // '*' because a near-tie inside THRESHOLD_MARGIN can outrank a higher score.
+// The board is already SCOREBOARD_SIZE long (padded with unscored codes at
+// score 0), so no slicing here.
 function reportChoice(hash: string): (c: GitmojiChoice) => void {
   return (choice) => {
-    const top = choice.candidates.slice(0, 3)
+    const top = choice.candidates
       .map((c, i) => `${i === 0 ? '*' : ''}:${c.code}: ${c.score}`).join(', ');
     process.stderr.write(`${NAME}: ${hash} gitmoji :${choice.code}: (${choice.reason})`
-      + `${top ? ` — ${top}` : ' — no scored candidates'}\n`);
+      + ` — ${top}\n`);
   };
 }
 
