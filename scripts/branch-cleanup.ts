@@ -5,6 +5,7 @@
 // Usage: branch-cleanup.ts [--dry-run] [-v]
 
 import { CodedError } from './lib/git.ts';
+import { isMain } from './lib/is-main.ts';
 import { deleteBranch, planCleanup } from './lib/branch-cleanup.ts';
 
 const NAME = 'branch-cleanup';
@@ -42,8 +43,7 @@ function main(argv: string[]): number {
 }
 
 // cli: only when executed directly; importing this module must not run main().
-const invoked = process.argv[1] ?? '';
-if (invoked.endsWith('branch-cleanup.ts') || invoked.endsWith('branch-cleanup.js')) {
+if (isMain(import.meta.url)) {
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (e) {

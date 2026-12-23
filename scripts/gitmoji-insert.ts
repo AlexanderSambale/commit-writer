@@ -24,6 +24,8 @@
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
+import { isMain } from './lib/is-main.ts';
+
 // Header: type, optional scope, optional !, then the subject.
 const HEADER = /^(\w+)(?:\(([a-z0-9-]+)\))?(!?):\s*(.*)$/;
 // A gitmoji an earlier attempt may already have placed at the front of the subject.
@@ -302,4 +304,4 @@ function main(): void {
 
 const USAGE = 'usage: gitmoji-insert <COMMIT_SHA> < message.txt | --files a,b --header "type: subject"';
 
-if (process.argv[1]?.endsWith('gitmoji-insert.ts') || process.argv[1]?.endsWith('gitmoji-insert.js')) main();
+if (isMain(import.meta.url)) main();
