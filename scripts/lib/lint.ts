@@ -7,6 +7,7 @@
 // Pure message-shape logic — no git, no generation.
 
 import { run } from './git.ts';
+import { assetPath } from './paths.ts';
 
 export type LintResult = { ok: true } | { ok: false; errors: string };
 
@@ -15,7 +16,10 @@ export interface LintOpts {
   config?: string;
 }
 
-const DEFAULT_CONFIG = 'scripts/commitlint.config.ts';
+// configPath: the packaged commitlint config (not cwd-relative, so it works
+// from any repo). An explicit `opts.config` still wins.
+const CONFIG_ASSET = 'scripts/commitlint.config.ts';
+const configPath = (override?: string): string => override ?? assetPath(CONFIG_ASSET);
 const CLI = ['-y', '@commitlint/cli@21'];
 
 // Conventional types commitlint's type-enum accepts (plus the `revert`
@@ -88,7 +92,7 @@ export function lintCheck(msg: string, opts: LintOpts): LintResult {
   if (!opts.gitmoji) env.COMMIT_LINT_NO_GITMOJI = '1';
   const cl = run(
     'npx',
-    [...CLI, '--config', opts.config ?? DEFAULT_CONFIG],
+    [...CLI, '--config', configPath(opts.config)],
     { input: `${msg}\n`, env },
   );
   if (cl.status !== 0) return { ok: false, errors: filterLintErrors(cl.stdout + cl.stderr) };
