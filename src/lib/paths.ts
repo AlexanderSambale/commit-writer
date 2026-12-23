@@ -16,7 +16,7 @@ import { CodedError } from './git.ts';
 // when installed). `lib/` sits directly below `src/` (dev) or `dist/` (dist),
 // both one level under the package root.
 export function packageRoot(): string {
-  const here = dirname(fileURLToPath(import.meta.url)); // .../<root>/(scripts|dist)/lib
+  const here = dirname(fileURLToPath(import.meta.url)); // .../<root>/(src|dist)/lib
   return resolve(here, '..', '..');
 }
 
