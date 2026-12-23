@@ -24,6 +24,7 @@
     "docs/commit-scripts.md"
   ],
   "scripts": {
+    "prepare": "npm run build",
     "build": "tsc -p tsconfig.build.json && node src/chmod-dist.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --test --experimental-strip-types \"src/lib/*.test.ts\"",
