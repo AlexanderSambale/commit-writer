@@ -212,14 +212,27 @@ export function explainGitmoji(
   existing?: string,
 ): GitmojiChoice {
   const code = pickGitmoji(type, breaking, files, message, existing);
-  const candidates = scoreboard(scoreOfWithType(type, message, files));
+  const candidates = scoreboard(type, scoreOfWithType(type, message, files));
   return { code, reason: reasonOf(type, breaking, code, candidates, existing), candidates };
 }
 
 // scoreboard: the top SCOREBOARD_SIZE candidates for -v, threshold ignored so
-// the report is never a single line when other codes scored something.
-function scoreboard(scores: Map<string, number>): ScoredCode[] {
-  return ranked(scores).slice(0, SCOREBOARD_SIZE);
+// the report is never a single line when other codes scored something. When
+// fewer than SCOREBOARD_SIZE codes scored at all, the type default and other
+// rule entries pad the board with score 0 — an unscored code is still a
+// candidate the reader may want to compare against.
+function scoreboard(type: string, scores: Map<string, number>): ScoredCode[] {
+  const scored = ranked(scores).slice(0, SCOREBOARD_SIZE);
+  const pad = unscoredCandidates(type, scores).slice(0, SCOREBOARD_SIZE - scored.length);
+  return [...scored, ...pad.map((code) => ({ code, score: 0 }))];
+}
+
+// unscoredCandidates: rule codes (in rank order) that scored nothing, starting
+// with the type default so a default pick is always named on the board.
+function unscoredCandidates(type: string, scores: Map<string, number>): string[] {
+  const codes = RULES.map((r) => r.code).filter((c) => !scores.has(c));
+  const own = TYPE_DEFAULTS[type];
+  return own && !scores.has(own) ? [own, ...codes] : codes;
 }
 
 // scoreOfWithType: scoreOf plus the declared-type bonus, so explain and
