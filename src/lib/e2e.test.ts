@@ -60,7 +60,7 @@ process.exit(0);
 function setupSplitRepo(): { repo: FixtureRepo; base: string; commit: string } {
   const repo = makeRepo();
   repo.installScriptFiles();
-  write(repo.dir, '.gitignore', 'system-prompts/\nscripts/\n');
+
   write(repo.dir, 'a.ts', 'a\n');
   const base = commitAll(repo, 'init');
   write(repo.dir, 'code.ts', 'code\n');
@@ -97,7 +97,7 @@ test('splitter keeps a rename pair inside one split group (4948ce4 shape)', () =
   const repo = makeRepo();
   try {
     repo.installScriptFiles();
-    write(repo.dir, '.gitignore', 'system-prompts/\nscripts/\n');
+  
     write(repo.dir, 'docs/.keep', '');
     write(repo.dir, '.pi/agent/prompts/commit-rewrite.md', '# rules\n');
     write(repo.dir, 'code.ts', 'old\n');
@@ -130,7 +130,7 @@ test('splitter rejects a rename torn across groups, then repairs', () => {
   const repo = makeRepo();
   try {
     repo.installScriptFiles();
-    write(repo.dir, '.gitignore', 'system-prompts/\nscripts/\n');
+  
     write(repo.dir, 'old.md', '# a\n');
     commitAll(repo, 'init');
     repo.git(['mv', 'old.md', 'new.md']);
@@ -270,7 +270,7 @@ test('writer -v on the default path reports only scored near-misses, not 0 paddi
   const repo = makeRepo();
   try {
     repo.installScriptFiles();
-    write(repo.dir, '.gitignore', 'system-prompts/\nscripts/\n');
+  
     write(repo.dir, 'a.ts', 'a\n');
     commitAll(repo, 'init');
     // src-only diff: nothing in the rule table scores, so the type default wins.
@@ -354,7 +354,7 @@ function setupRangeRepo(): {
 } {
   const repo = makeRepo();
   repo.installScriptFiles();
-  write(repo.dir, '.gitignore', 'system-prompts/\nscripts/\n');
+
   write(repo.dir, 'a.ts', 'a\n');
   const base = commitAll(repo, 'init');
   write(repo.dir, 'b.ts', 'b\n');
@@ -394,7 +394,7 @@ test('root commit as START splits from a parentless base', () => {
   const repo = makeRepo();
   try {
     repo.installScriptFiles();
-    write(repo.dir, '.gitignore', 'system-prompts/\nscripts/\n');
+  
     write(repo.dir, 'a.ts', 'a\n');
     write(repo.dir, 'b.ts', 'b\n');
     const root = commitAll(repo, 'root commit');
@@ -454,7 +454,7 @@ test('usage error exits 2', () => {
 function setupSquashRepo(): { repo: FixtureRepo; base: string; c1: string; c2: string; c3: string } {
   const repo = makeRepo();
   repo.installScriptFiles();
-  write(repo.dir, '.gitignore', 'system-prompts/\nscripts/\n');
+
   write(repo.dir, 'a.ts', 'a\n');
   const base = commitAll(repo, 'init');
   write(repo.dir, 'code.ts', 'code\n');
@@ -544,7 +544,7 @@ test('squash repairs a rename-tear plan then succeeds', () => {
   const repo = makeRepo();
   try {
     repo.installScriptFiles();
-    write(repo.dir, '.gitignore', 'system-prompts/\nscripts/\n');
+  
     write(repo.dir, 'code.ts', 'a\n');
     const base = commitAll(repo, 'init');
     repo.git(['mv', 'code.ts', 'moved.ts']);
