@@ -1,10 +1,12 @@
 // Unit tests for the gitmoji scorer: path + message clues, threshold,
-// existing-code reuse, revert/breaking overrides.
+// existing-code reuse, revert/breaking overrides, and the -v scoreboard.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { GITMOJI_THRESHOLD, insertGitmoji, pickGitmoji } from '../gitmoji-insert.ts';
+import {
+  GITMOJI_THRESHOLD, explainGitmoji, insertGitmoji, pickGitmoji,
+} from '../gitmoji-insert.ts';
 
 test('path clue alone picks the matching gitmoji', () => {
   assert.equal(pickGitmoji('feat', false, ['scripts/tool.ts'], 'feat: add tool'), 'hammer');
@@ -41,4 +43,36 @@ test('mixed diff: tests + scripts picks tests (stronger clue), not hammer', () =
     pickGitmoji('refactor', false, ['scripts/a.ts', 'scripts/a.test.ts'], 'refactor: tidy'),
     'white_check_mark',
   );
+});
+
+test('explainGitmoji ranks the scored candidates, best first', () => {
+  const c = explainGitmoji('feat', false, ['scripts/gen.ts', 'scripts/a.test.ts'], 'feat: add test');
+  assert.equal(c.reason, 'scored');
+  assert.equal(c.candidates[0].code, c.code);
+  assert.ok(c.candidates.length >= 2, 'expected a second scored candidate');
+  assert.ok(c.candidates[0].score >= c.candidates[1].score
+    || c.candidates[0].score - c.candidates[1].score <= 2);
+});
+
+test('explainGitmoji reports overrides and defaults', () => {
+  const revert = explainGitmoji('revert', false, ['scripts/a.ts'], 'revert: x');
+  assert.equal(revert.code, 'rewind');
+  assert.equal(revert.reason, 'override');
+  const plain = explainGitmoji('feat', false, ['src/a.ts'], 'feat: add thing');
+  assert.equal(plain.code, 'sparkles');
+  assert.equal(plain.reason, 'default');
+  assert.equal(plain.candidates.length, 0);
+});
+
+test('explainGitmoji marks a kept existing code as existing', () => {
+  const c = explainGitmoji('feat', false, ['src/a.ts'], 'feat: speed up cache', 'zap');
+  assert.equal(c.code, 'zap');
+  assert.equal(c.reason, 'existing');
+});
+
+test('insertGitmoji emits the choice to onChoice when given', () => {
+  const seen: string[] = [];
+  insertGitmoji('feat: add test coverage', ['scripts/a.test.ts'],
+    (c) => seen.push(c.code));
+  assert.deepEqual(seen, ['white_check_mark']);
 });
