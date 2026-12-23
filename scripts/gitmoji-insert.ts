@@ -212,27 +212,33 @@ export function explainGitmoji(
   existing?: string,
 ): GitmojiChoice {
   const code = pickGitmoji(type, breaking, files, message, existing);
-  const candidates = scoreboard(type, scoreOfWithType(type, message, files));
+  const candidates = scoreboard(code, type, scoreOfWithType(type, message, files));
   return { code, reason: reasonOf(type, breaking, code, candidates, existing), candidates };
 }
 
-// scoreboard: the top SCOREBOARD_SIZE candidates for -v, threshold ignored so
-// the report is never a single line when other codes scored something. When
-// fewer than SCOREBOARD_SIZE codes scored at all, the type default and other
-// rule entries pad the board with score 0 — an unscored code is still a
-// candidate the reader may want to compare against.
-function scoreboard(type: string, scores: Map<string, number>): ScoredCode[] {
-  const scored = ranked(scores).slice(0, SCOREBOARD_SIZE);
-  const pad = unscoredCandidates(type, scores).slice(0, SCOREBOARD_SIZE - scored.length);
-  return [...scored, ...pad.map((code) => ({ code, score: 0 }))];
+// scoreboard: exactly SCOREBOARD_SIZE candidates for -v, `winner` first with
+// its real score (0 when nothing scored it), then the highest remaining scores,
+// then unscored rule codes padding to size. The threshold is ignored: a
+// near-miss is exactly what a reader wants to see.
+function scoreboard(
+  winner: string,
+  type: string,
+  scores: Map<string, number>,
+): ScoredCode[] {
+  const rest = ranked(scores).filter((c) => c.code !== winner);
+  const first: ScoredCode = { code: winner, score: scores.get(winner) ?? 0 };
+  const pad = unscoredCandidates(type, scores, winner)
+    .slice(0, Math.max(0, SCOREBOARD_SIZE - 1 - rest.length));
+  return [first, ...rest, ...pad.map((code) => ({ code, score: 0 }))]
+    .slice(0, SCOREBOARD_SIZE);
 }
 
 // unscoredCandidates: rule codes (in rank order) that scored nothing, starting
 // with the type default so a default pick is always named on the board.
-function unscoredCandidates(type: string, scores: Map<string, number>): string[] {
-  const codes = RULES.map((r) => r.code).filter((c) => !scores.has(c));
+function unscoredCandidates(type: string, scores: Map<string, number>, winner: string): string[] {
+  const codes = RULES.map((r) => r.code).filter((c) => !scores.has(c) && c !== winner);
   const own = TYPE_DEFAULTS[type];
-  return own && !scores.has(own) ? [own, ...codes] : codes;
+  return own && !scores.has(own) && own !== winner ? [own, ...codes] : codes;
 }
 
 // scoreOfWithType: scoreOf plus the declared-type bonus, so explain and
@@ -253,15 +259,10 @@ function reasonOf(
 ): GitmojiChoice['reason'] {
   if (type === 'revert' || breaking) return 'override';
   if (existing && existing === code) return 'existing';
-  const winner = candidates[0];
-  if (winner && isScoredWinner(winner, code)) return 'scored';
+  const head = candidates[0];
+  if (head && head.code === code && head.score >= GITMOJI_THRESHOLD) return 'scored';
   return 'default';
 }
-
-// isScoredWinner: the board's first entry is a real (threshold-clearing) score
-// and it is the code that won. Padding entries (score 0) are never a win.
-const isScoredWinner = (winner: ScoredCode, code: string): boolean =>
-  winner.score >= GITMOJI_THRESHOLD && winner.code === code;
 
 // insertGitmoji: rewrite one message's header, body untouched. An unparseable
 // header is returned as-is so commitlint (not this step) reports the shape error.
