@@ -75,7 +75,10 @@ agent.)
 With `-v` (writer/wrapper), each commit also prints the gitmoji decision to
 stderr: the chosen code, why it won (`override` | `existing` | `scored` |
 `default`), and the top 3 scored candidates with their totals — e.g.
-`commit-writer: <sha> gitmoji :memo: (scored) — :memo: 11, :white_check_mark: 7, :hammer: 7`.
+`commit-writer: <sha> gitmoji :memo: (scored) — *:memo: 11, :white_check_mark: 7, :hammer: 7`.
+The `*` marks the chosen winner; a near-tie inside `THRESHOLD_MARGIN` can
+outrank a higher score by rule order, so the winner is first, not necessarily
+the max score.
 
 ## The message contract
 
