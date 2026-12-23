@@ -18,14 +18,14 @@
   "files": [
     "dist",
     "system-prompts",
-    "scripts/commitlint.config.ts",
+    "src/commitlint.config.ts",
     "README.md",
     "docs/commit-scripts.md"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node scripts/chmod-dist.mjs",
+    "build": "tsc -p tsconfig.build.json && node src/chmod-dist.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test --experimental-strip-types \"scripts/lib/*.test.ts\"",
+    "test": "node --test --experimental-strip-types \"src/lib/*.test.ts\"",
     "prepublishOnly": "npm run build"
   },
   "devDependencies": {
