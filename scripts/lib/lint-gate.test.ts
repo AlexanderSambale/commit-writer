@@ -5,8 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 
-import { filterLintErrors } from './lint.ts'
-
+import { filterLintErrors } from './lint.ts';
 function commitlint(msg: string, env: Record<string, string> = {}) {
   return spawnSync(
     'npx',
@@ -16,6 +15,25 @@ function commitlint(msg: string, env: Record<string, string> = {}) {
 }
 
 const available = spawnSync('npx', ['-y', '@commitlint/cli@21', '--version']).status === 0;
+
+// The input echo, the `found N problems` summary, and the help line are
+// commitlint boilerplate; only the rule violations survive the filter.
+test('filterLintErrors drops boilerplate and keeps the rule violations', () => {
+  const raw = [
+    '⧗   --- input ---',
+    'feat add thing',
+    '✖   subject may not be empty [subject-empty]',
+    '✖   type may not be empty [type-empty]',
+    '',
+    '✖   found 2 problems, 0 warnings',
+    'ⓘ   Get help: https://github.com/conventional-changelog/commitlint/',
+  ].join('\n');
+  const errors = filterLintErrors(raw);
+  assert.equal(errors, [
+    '✖   subject may not be empty [subject-empty]',
+    '✖   type may not be empty [type-empty]',
+  ].join('\n'));
+});
 
 test('gitmoji-shape enforced by default', { skip: !available }, () => {
   const r = commitlint('feat(x): add y');
