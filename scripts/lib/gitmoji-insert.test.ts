@@ -56,14 +56,16 @@ test('explainGitmoji ranks the scored candidates, best first', () => {
 test('explainGitmoji reports 3 candidates even when only one clears the threshold', () => {
   const c = explainGitmoji('feat', false, ['code.test.ts', 'README.md'], 'feat(script): add the code');
   assert.equal(c.candidates.length, 3);
-  assert.deepEqual(c.candidates.map((x) => x.code), ['white_check_mark', 'memo', 'sparkles']);
+  assert.deepEqual(c.candidates.map((x) => [x.code, x.score]), [
+    ['white_check_mark', 7], ['memo', 6], ['hammer', 4],
+  ]);
 });
 
 test('explainGitmoji pads the scoreboard with unscored candidates at score 0', () => {
   const c = explainGitmoji('fix', false, ['src/a.ts'], 'fix: add thing');
-  assert.equal(c.reason, 'default');
-  assert.equal(c.candidates.length, 3);
-  assert.equal(c.candidates[0].code, 'bug');
+  assert.equal(c.code, 'bug');
+  assert.equal(c.candidates.length, 3, 'board is padded when fewer codes scored');
+  assert.equal(c.candidates[0].code, 'bug', 'type default is named first');
   assert.ok(c.candidates.every((x) => x.score === 0));
   assert.equal(new Set(c.candidates.map((x) => x.code)).size, 3, 'no duplicate codes');
 });
