@@ -7,8 +7,10 @@ branch is left untouched, HEAD is checked out to the result.
 
 ## Install
 
+npm 12 required:
+
 ```bash
-npm install -g commit-scripts   # or: npm install --save-dev commit-scripts
+npm install -g --allow-git=all AlexanderSambale/commit-writer
 ```
 
 This installs six binaries: `commit-splitter`, `commit-squash`,
