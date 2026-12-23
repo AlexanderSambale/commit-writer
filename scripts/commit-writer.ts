@@ -100,8 +100,6 @@ function generateMessage(
 // On `default` the board is padded with unscored codes at score 0, so only
 // scored near-misses are listed: a zero is a sentinel, not a measurement, and
 // printing it beside a real score reads as a ranking that never happened.
-const INVISIBLE = '__invisible__';
-
 function reportChoice(hash: string): (c: GitmojiChoice) => void {
   return (choice) => {
     const scored = choice.candidates.filter((c) => c.score > 0);
