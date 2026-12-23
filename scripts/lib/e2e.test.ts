@@ -265,16 +265,21 @@ test('writer hands a colonless generation to the linter as a repaired header', (
 });
 
 test('writer -v on the default path reports only scored near-misses, not 0 padding', () => {
-  const { repo, commit } = setupSplitRepo();
+  const repo = makeRepo();
   try {
-    fakePi(repo, ['feat(script): add the code']);
+    repo.installScriptFiles();
+    write(repo.dir, '.gitignore', 'system-prompts/\nscripts/\n');
+    write(repo.dir, 'a.ts', 'a\n');
+    commitAll(repo, 'init');
+    // src-only diff: nothing in the rule table scores, so the type default wins.
+    write(repo.dir, 'src/a.ts', 'a\n');
+    const commit = commitAll(repo, 'add thing');
+    fakePi(repo, ['feat: add thing']);
     fakeNpx(repo);
     const r = runScript(repo, 'commit-writer.ts', ['--model', 'm', '-v', commit]);
     assert.equal(r.status, 0, r.stderr);
-    const line = /gitmoji :\w+: \(default\) — no candidate cleared threshold; scored: (.+)$/m
-      .exec(r.stderr)?.[0] ?? '';
-    assert.notEqual(line, '', `default line missing:\n${r.stderr}`);
-    assert.doesNotMatch(line, /: 0(,|$)/, 'a zero is a sentinel, not a measurement');
+    assert.match(r.stderr, /gitmoji :sparkles: \(default\) — no candidate cleared threshold; scored: none/);
+    assert.doesNotMatch(r.stderr, /: 0(,|$)/, 'a zero is a sentinel, not a measurement');
   } finally { repo.cleanup(); }
 });
 
