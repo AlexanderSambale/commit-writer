@@ -37,37 +37,37 @@ test('filterLintErrors drops boilerplate and keeps the rule violations', () => {
 });
 
 test('gitmoji-shape enforced by default', { skip: !available }, () => {
-  const r = commitlint('feat(x): add y');
+  const r = commitlint('feat(x): Add y');
   assert.notEqual(r.status, 0);
   assert.match(r.stdout + r.stderr, /gitmoji-shape/);
 });
 
 test('COMMIT_LINT_NO_GITMOJI=1 skips gitmoji-shape only', { skip: !available }, () => {
-  const ok = commitlint('feat(x): add y', { COMMIT_LINT_NO_GITMOJI: '1' });
+  const ok = commitlint('feat(x): Add y', { COMMIT_LINT_NO_GITMOJI: '1' });
   assert.equal(ok.status, 0, ok.stderr);
-  const bad = commitlint('bogus(x): add y', { COMMIT_LINT_NO_GITMOJI: '1' });
+  const bad = commitlint('bogus(x): Add y', { COMMIT_LINT_NO_GITMOJI: '1' });
   assert.notEqual(bad.status, 0);
   assert.match(bad.stdout + bad.stderr, /type-enum/);
 });
 
 test('full lint (gitmoji enforced) rejects a missing gitmoji', { skip: !available }, () => {
-  const r = commitlint('feat(x): add y', { COMMIT_LINT_NO_GITMOJI: '' });
+  const r = commitlint('feat(x): Add y', { COMMIT_LINT_NO_GITMOJI: '' });
   assert.notEqual(r.status, 0);
 });
 
 test('breaking-requires-footer rejects ! without a footer', { skip: !available }, () => {
-  const r = commitlint('refactor(x)!: :boom: drop y\n\nbody text');
+  const r = commitlint('refactor(x)!: :boom: Drop y\n\nbody text');
   assert.notEqual(r.status, 0);
   assert.match(r.stdout + r.stderr, /breaking-requires-footer/);
 });
 
 test('breaking-requires-footer accepts ! with a footer', { skip: !available }, () => {
-  const r = commitlint('refactor(x)!: :boom: drop y\n\nbody text\n\nBREAKING CHANGE: drops y');
+  const r = commitlint('refactor(x)!: :boom: Drop y\n\nbody text\n\nBREAKING CHANGE: drops y');
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
 test('breaking-requires-footer ignores a body bullet', { skip: !available }, () => {
-  const r = commitlint('refactor(x)!: :boom: drop y\n\n- Breaking: drops y');
+  const r = commitlint('refactor(x)!: :boom: Drop y\n\n- Breaking: drops y');
   assert.notEqual(r.status, 0);
 });
 
