@@ -251,6 +251,20 @@ test('writer repair loop excludes gitmoji on the pre-insertion lint', () => {
   } finally { repo.cleanup(); }
 });
 
+test('writer -v prints the gitmoji choice with the top 3 scored candidates', () => {
+  const { repo, commit } = setupSplitRepo();
+  try {
+    fakePi(repo, ['feat(script): add the code']);
+    fakeNpx(repo);
+    const r = runScript(repo, 'commit-writer.ts', ['--model', 'm', '-v', commit]);
+    assert.equal(r.status, 0, r.stderr);
+    // code.test.ts + README.md both score: the scoreboard must show both.
+    assert.match(r.stderr, /gitmoji :white_check_mark: \(scored\) .*:white_check_mark: 7/);
+    assert.match(r.stderr, /:memo: 6/);
+    assert.ok(r.stderr.split('gitmoji ').length <= 3, 'at most 3 candidates on one line');
+  } finally { repo.cleanup(); }
+});
+
 // fakePiSplitAndWrite: a pi shim that answers the splitter's plan (idx 0) and
 // then serves writer messages (idx 1+) from the canned queue.
 function fakePiSplitAndWrite(repo: FixtureRepo, splitPlan: string, writerReplies: string[]): void {
