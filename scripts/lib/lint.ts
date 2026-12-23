@@ -14,6 +14,23 @@ export interface LintOpts {
 const DEFAULT_CONFIG = 'scripts/commitlint.config.ts';
 const CLI = ['-y', '@commitlint/cli@21'];
 
+// Commitlint boilerplate that carries no diagnosis: the `--- input ---` dump,
+// the `found N problems` summary, and the help line. Stripped so the repair
+// context (and -v output) shows only the actual rule violations.
+const NOISE = [
+  /^\s*⧗\s*--- input ---$/,
+  /^✖\s+found \d+ problems?, \d+ warnings?$/,
+  /^ⓘ\s+Get help:/,
+];
+
+// filterLintErrors: drop boilerplate lines, keep rule violations verbatim.
+export function filterLintErrors(raw: string): string {
+  const kept = raw
+    .split('\n')
+    .filter((line) => !NOISE.some((re) => re.test(line.trimEnd())));
+  return kept.join('\n').trim();
+}
+
 export function lintCheck(msg: string, opts: LintOpts): LintResult {
   const env = { ...process.env };
   if (!opts.gitmoji) env.COMMIT_LINT_NO_GITMOJI = '1';
@@ -22,7 +39,7 @@ export function lintCheck(msg: string, opts: LintOpts): LintResult {
     [...CLI, '--config', opts.config ?? DEFAULT_CONFIG],
     { input: `${msg}\n`, env },
   );
-  if (cl.status !== 0) return { ok: false, errors: (cl.stdout + cl.stderr).trim() };
+  if (cl.status !== 0) return { ok: false, errors: filterLintErrors(cl.stdout + cl.stderr) };
   return { ok: true };
 }
 
