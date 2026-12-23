@@ -19,7 +19,7 @@ One header line, then optionally a blank line and a body:
 ## Rules
 
 - `type`: one of `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
-- `scope`: optional, one lowercase word (letters, digits, hyphens), in parentheses.
+- `scope`: optional, one lowercase word (letters, digits, hyphens), in parentheses. Use it only when it adds extra value.
 - `!` directly before the colon only for breaking changes. If `!` is present, the message
   MUST end with a footer block: a blank line, then `BREAKING CHANGE: <what breaks and how>`.
   commitlint rejects `!` without that footer.
