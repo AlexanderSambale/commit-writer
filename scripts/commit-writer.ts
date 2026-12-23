@@ -11,13 +11,14 @@
 // Usage: commit-writer.ts --model <pattern> [--thinking <level>] [-v] <START> [END]
 // Range is INCLUSIVE of START. A single hash means `SHA^..HEAD`.
 
-import { existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { insertGitmoji } from './gitmoji-insert.ts';
 import type { GitmojiChoice } from './gitmoji-insert.ts';
 import { parseArgs, usageLine } from './lib/args.ts';
+import { assetPath } from './lib/paths.ts';
 import {
   CodedError, changedFiles, commitTree, git, hasCommand, identityOf, repoRoot, treeDiffEmpty,
   treeOf,
@@ -57,8 +58,8 @@ function preflight(): void {
   if (!hasCommand('node')) throw new CodedError('node not found on PATH');
   if (!hasCommand('git')) throw new CodedError('git not found on PATH');
   process.chdir(repoRoot());
-  if (!existsSync(PROMPT)) throw new CodedError(`system prompt missing: ${PROMPT}`);
-  if (!existsSync(CONFIG)) throw new CodedError(`${CONFIG} missing`);
+  assetPath(PROMPT);
+  assetPath(CONFIG);
   if (!lintToolAvailable()) throw new CodedError('@commitlint/cli unavailable via npx');
   preflighted = true;
 }
@@ -77,7 +78,7 @@ function generateMessage(
     const context = round === 1 ? 'none' : writeContext(ctxFile, candidate, errors);
     const raw = stripFences(runPi(
       `Rewrite the commit message for commit ${hash} and emphasize on why. Repair context: ${context}`,
-      { prompt: PROMPT, model: opts.model, thinking: opts.thinking, tools: 'read,bash' },
+      { prompt: assetPath(PROMPT), model: opts.model, thinking: opts.thinking, tools: 'read,bash' },
     ));
     if (!raw) return { ok: false, errors: `empty generation (round ${round})`, candidate: '' };
     let handed = raw;
@@ -211,7 +212,7 @@ function main(): void {
 
 // cli: only when executed directly; importing this module (wrapper, tests)
 // must not run main() nor exit the process.
-if (process.argv[1]?.endsWith('commit-writer.ts')) {
+if (process.argv[1]?.endsWith('commit-writer.ts') || process.argv[1]?.endsWith('commit-writer.js')) {
   let exitCode = 0;
   try {
     main();

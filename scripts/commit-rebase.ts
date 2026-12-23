@@ -84,7 +84,7 @@ function main(): void {
 }
 
 // cli: only when executed directly; importing this module must not run main().
-if (process.argv[1]?.endsWith('commit-rebase.ts')) {
+if (process.argv[1]?.endsWith('commit-rebase.ts') || process.argv[1]?.endsWith('commit-rebase.js')) {
   let exitCode = 0;
   try {
     main();
