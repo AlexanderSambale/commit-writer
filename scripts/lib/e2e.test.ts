@@ -310,6 +310,48 @@ test('wrapper produces rebase/… and keeps split/… in place', () => {
   } finally { repo.cleanup(); }
 });
 
+// setupRangeRepo: base, then 3 commits (c1,c2,c3) where the wrapper rewrites
+// only c2 (the middle). Proves the produced branch keeps both the prefix
+// (base..c1) and the suffix (c3) around the rewritten range.
+function setupRangeRepo(): {
+  repo: FixtureRepo; base: string; c1: string; c2: string; c3: string;
+} {
+  const repo = makeRepo();
+  repo.installScriptFiles();
+  write(repo.dir, '.gitignore', 'system-prompts/\nscripts/\n');
+  write(repo.dir, 'a.ts', 'a\n');
+  const base = commitAll(repo, 'init');
+  write(repo.dir, 'b.ts', 'b\n');
+  const c1 = commitAll(repo, 'feat(one): add b');
+  write(repo.dir, 'c.ts', 'c\n');
+  const c2 = commitAll(repo, 'wip');
+  write(repo.dir, 'd.ts', 'd\n');
+  const c3 = commitAll(repo, 'feat(three): add d');
+  return { repo, base, c1, c2, c3 };
+}
+
+test('wrapper keeps the prefix and suffix around the rewritten range', () => {
+  const { repo, base, c2, c3 } = setupRangeRepo();
+  try {
+    // splitter decision (1 group = kept) + writer reply for the one commit
+    fakePiSplitAndWrite(repo,
+      JSON.stringify({ atomic: false, groups: [{ files: ['c.ts'] }] }),
+      ['feat(two): add c'],
+    );
+    fakeNpx(repo);
+    const r = runScript(repo, 'commit-rebase.ts', ['--model', 'm', c2, c2]);
+    assert.equal(r.status, 0, r.stderr);
+    const rebase = /summary: (rebase\/\S+)/.exec(r.stdout)![1];
+    // full history preserved: base + c1 + rewritten c2 + c3
+    assert.equal(repo.git(['rev-list', '--count', rebase]), '4');
+    // the suffix commit must still be the tip
+    assert.equal(repo.git(['log', '-1', '--format=%s', rebase]), 'feat(three): add d');
+    // tree at tip identical to the original branch tip
+    assert.equal(repo.git(['diff', '--name-only', c3, rebase]), '');
+    assert.equal(repo.git(['merge-base', '--is-ancestor', base, rebase]).length, 0);
+  } finally { repo.cleanup(); }
+});
+
 test('root commit as START splits from a parentless base', () => {
   const repo = makeRepo();
   try {
