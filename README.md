@@ -131,6 +131,16 @@ HEAD is already on the result branch. When satisfied:
 git reset --hard rewrite/abc1234-def5678
 ```
 
+## Tests
+
+```bash
+npm test        # runs node --test on src/lib/*.test.ts (type stripping)
+npm run typecheck
+```
+
+Requirements: Node ≥ 22.6 (`--experimental-strip-types` runs the `.ts` tests
+directly, no build step).
+
 ## Layout
 
 - `scripts/` — the four history commands, `branch-cleanup.ts`,
