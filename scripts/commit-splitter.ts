@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { parseArgs, usageLine } from './lib/args.ts';
+import { assetPath } from './lib/paths.ts';
 import { parsePlan, defaultGroups, unitsFromChanges } from './lib/split.ts';
 import type { Change } from './lib/git.ts';
 import type { SplitUnit } from './lib/split.ts';
@@ -48,7 +49,7 @@ function preflight(): void {
   if (!hasCommand('node')) throw new CodedError('node not found on PATH');
   if (!hasCommand('git')) throw new CodedError('git not found on PATH');
   process.chdir(repoRoot());
-  if (!existsSync(PROMPT)) throw new CodedError(`system prompt missing: ${PROMPT}`);
+  assetPath(PROMPT);
 }
 
 // changeTable: name-status rows the model may reason about (renames shown as
@@ -82,7 +83,7 @@ function decidePlan(
     const context = round === 1 ? 'none' : writeContext(ctxFile, candidate, errors, table);
     const raw = stripFences(runPi(
       `Split decision for commit ${hash}. Default buckets: ${hint}. Repair context: ${context}`,
-      { prompt: PROMPT, model: opts.model, thinking: opts.thinking, tools: 'read,bash' },
+      { prompt: assetPath(PROMPT), model: opts.model, thinking: opts.thinking, tools: 'read,bash' },
     ));
     try {
       return { ok: true, value: parsePlan(raw, units).groups };
@@ -204,7 +205,7 @@ function main(): void {
 
 // cli: only when executed directly; importing this module (wrapper, tests)
 // must not run main() nor exit the process.
-if (process.argv[1]?.endsWith('commit-splitter.ts')) {
+if (process.argv[1]?.endsWith('commit-splitter.ts') || process.argv[1]?.endsWith('commit-splitter.js')) {
   let exitCode = 0;
   try {
     main();
