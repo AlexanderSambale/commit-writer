@@ -22,7 +22,7 @@
     "docs/commit-scripts.md"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/chmod-dist.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --test --experimental-strip-types \"scripts/lib/*.test.ts\"",
     "prepublishOnly": "npm run build"
