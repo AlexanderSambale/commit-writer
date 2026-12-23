@@ -19,6 +19,7 @@ import { insertGitmoji } from './gitmoji-insert.ts';
 import type { GitmojiChoice } from './gitmoji-insert.ts';
 import { parseArgs, usageLine } from './lib/args.ts';
 import { assetPath } from './lib/paths.ts';
+import { isMain } from './lib/is-main.ts';
 import {
   CodedError, changedFiles, commitTree, git, hasCommand, identityOf, repoRoot, treeDiffEmpty,
   treeOf,
@@ -212,7 +213,7 @@ function main(): void {
 
 // cli: only when executed directly; importing this module (wrapper, tests)
 // must not run main() nor exit the process.
-if (process.argv[1]?.endsWith('commit-writer.ts') || process.argv[1]?.endsWith('commit-writer.js')) {
+if (isMain(import.meta.url)) {
   let exitCode = 0;
   try {
     main();

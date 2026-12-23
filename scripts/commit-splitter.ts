@@ -17,6 +17,7 @@ import { join } from 'node:path';
 
 import { parseArgs, usageLine } from './lib/args.ts';
 import { assetPath } from './lib/paths.ts';
+import { isMain } from './lib/is-main.ts';
 import { parsePlan, defaultGroups, unitsFromChanges } from './lib/split.ts';
 import type { Change } from './lib/git.ts';
 import type { SplitUnit } from './lib/split.ts';
@@ -205,7 +206,7 @@ function main(): void {
 
 // cli: only when executed directly; importing this module (wrapper, tests)
 // must not run main() nor exit the process.
-if (process.argv[1]?.endsWith('commit-splitter.ts') || process.argv[1]?.endsWith('commit-splitter.js')) {
+if (isMain(import.meta.url)) {
   let exitCode = 0;
   try {
     main();
