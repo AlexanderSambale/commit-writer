@@ -305,12 +305,19 @@ node scripts/gitmoji-insert.ts --files src/i18n/en.json --header "feat: add de l
 
 ## `commitlint.config.ts` — rules
 
-Loaded by `@commitlint/cli` via jiti. Enforces:
+Loaded by `@commitlint/cli` via jiti. Extends `@commitlint/config-conventional`
+— required, because without a parser preset commitlint v21 parses nothing
+(`type`/`scope`/`subject`/`notes` all null) and every rule passes silently.
+Enforces:
 
 - `type-enum` — the 11 conventional types above.
 - `body-max-line-length` — 72.
 - `breaking-requires-footer` — a `!` in the header requires a `BREAKING CHANGE:`
   (or `BREAKING-CHANGE:`) footer; a body bullet like `- Breaking:` does not count.
+  commitlint v21 exposes no `breakmark` field, so the marker is read off the
+  header and the footer is scanned in the raw message: the conventional preset
+  synthesizes a breaking note from the header `!` alone, so `parsed.notes`
+  cannot tell whether a footer was written.
 - `gitmoji-shape` — header must read `type(scope)?: :gitmoji: subject`. commitlint
   v21 ignores an object-form `parserPreset.headerPattern`, so the shape is an
   explicit rule instead.
