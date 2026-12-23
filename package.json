@@ -18,6 +18,7 @@
   "files": [
     "dist",
     "system-prompts",
+    "scripts/commitlint.config.ts",
     "README.md",
     "docs/commit-scripts.md"
   ],
