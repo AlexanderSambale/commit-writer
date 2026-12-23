@@ -163,8 +163,11 @@ export function ranked(scores: Map<string, number>): ScoredCode[] {
 }
 
 // bestRule: the scored winner, or undefined when nothing clears the threshold.
-const bestRule = (scores: Map<string, number>): string | undefined =>
-  ranked(scores).find((c) => c.score >= GITMOJI_THRESHOLD)?.code;
+// The winner is ranked()'s first entry, so its score decides — not the max.
+const bestRule = (scores: Map<string, number>): string | undefined => {
+  const first = ranked(scores)[0];
+  return first && first.score >= GITMOJI_THRESHOLD ? first.code : undefined;
+};
 
 // pickGitmoji: resolve the single gitmoji code for one commit (no colons).
 // `message` is the full commit text (subject + body); `existing` is a :code:
@@ -197,6 +200,7 @@ export interface GitmojiChoice {
   // Why `code` won: a hard override, a kept existing code, the scoreboard,
   // or the type fallback.
   reason: 'override' | 'existing' | 'scored' | 'default';
+  // Top SCOREBOARD_SIZE scored codes, winner first; threshold ignored.
   candidates: ScoredCode[];
 }
 
