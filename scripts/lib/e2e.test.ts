@@ -261,7 +261,8 @@ test('writer -v prints the gitmoji choice with the top 3 scored candidates', () 
     // code.test.ts + README.md both score: the scoreboard must show both.
     assert.match(r.stderr, /gitmoji :white_check_mark: \(scored\) .*\*:white_check_mark: /);
     assert.match(r.stderr, /:memo: /);
-    assert.ok(r.stderr.split('gitmoji ').length <= 3, 'at most 3 candidates on one line');
+    const board = /gitmoji :\w+: \(\w+\) — (.+)$/m.exec(r.stderr)?.[1] ?? '';
+    assert.equal(board.split(', ').length, 3, 'scoreboard lists 3 candidates');
   } finally { repo.cleanup(); }
 });
 
