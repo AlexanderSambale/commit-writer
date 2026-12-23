@@ -18,6 +18,7 @@ import { join } from 'node:path';
 
 import { parseArgs } from './lib/args.ts';
 import { assetPath } from './lib/paths.ts';
+import { isMain } from './lib/is-main.ts';
 import { parsePlanStrict, validatePlan } from './lib/squash.ts';
 import type { CommitInfo, SquashPlan } from './lib/squash.ts';
 import type { Change } from './lib/git.ts';
@@ -243,7 +244,7 @@ function main(): void {
 }
 
 // cli: only when executed directly; importing this module must not run main().
-if (process.argv[1]?.endsWith('commit-squash.ts') || process.argv[1]?.endsWith('commit-squash.js')) {
+if (isMain(import.meta.url)) {
   let exitCode = 0;
   try {
     main();

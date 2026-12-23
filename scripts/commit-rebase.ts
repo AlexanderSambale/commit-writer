@@ -12,6 +12,7 @@
 // Range is INCLUSIVE of START. A single hash means `SHA^..HEAD`.
 
 import { parseArgs, usageLine } from './lib/args.ts';
+import { isMain } from './lib/is-main.ts';
 import { CodedError } from './lib/git.ts';
 import { rangeFromFirstLast, resolveRange, suffixOf } from './lib/range.ts';
 import { runSplitter } from './commit-splitter.ts';
@@ -84,7 +85,7 @@ function main(): void {
 }
 
 // cli: only when executed directly; importing this module must not run main().
-if (process.argv[1]?.endsWith('commit-rebase.ts') || process.argv[1]?.endsWith('commit-rebase.js')) {
+if (isMain(import.meta.url)) {
   let exitCode = 0;
   try {
     main();
