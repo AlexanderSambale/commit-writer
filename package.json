@@ -1,0 +1,34 @@
+{
+  "name": "commit-scripts",
+  "version": "0.1.0",
+  "description": "Rewrite git history with a noninteractive pi agent: split, squash, rewrite messages, clean scratch branches",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "bin": {
+    "commit-writer": "dist/cli/commit-writer.js",
+    "commit-splitter": "dist/cli/commit-splitter.js",
+    "commit-squash": "dist/cli/commit-squash.js",
+    "commit-rebase": "dist/cli/commit-rebase.js",
+    "branch-cleanup": "dist/cli/branch-cleanup.js",
+    "gitmoji-insert": "dist/cli/gitmoji-insert.js"
+  },
+  "files": [
+    "dist",
+    "system-prompts",
+    "README.md",
+    "docs/commit-scripts.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test --experimental-strip-types \"scripts/lib/*.test.ts\"",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
+  }
+}
