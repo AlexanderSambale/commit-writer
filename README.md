@@ -110,7 +110,7 @@ gitmoji-insert --files src/i18n/en.json --header "feat: add de locale"
 ### Lint a message by hand
 
 ```bash
-echo "feat(auth): :sparkles: add login endpoint" \
+echo "feat(auth): :sparkles: Add login endpoint" \
   | npx -y @commitlint/cli@21 --config scripts/commitlint.config.ts
 ```
 
