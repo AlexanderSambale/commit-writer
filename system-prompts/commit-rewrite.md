@@ -23,7 +23,8 @@ One header line, then optionally a blank line and a body:
 - `!` directly before the colon only for breaking changes. If `!` is present, the message
   MUST end with a footer block: a blank line, then `BREAKING CHANGE: <what breaks and how>`.
   commitlint rejects `!` without that footer.
-- subject: English, imperative mood ("add", not "added"/"adds"/"adding"), at most 72 chars, no trailing period.
+- subject: English, imperative mood ("Add", not "added"/"adds"/"adding"), first word starts
+  with a capital letter, at most 72 chars, no trailing period.
 - body: only when the why is non-obvious, breaking, or needs migration notes; wrap lines at 72 chars; bullets use `-`.
 - Never: "this commit", first/second person, AI attribution, restating file names the scope already covers.
 
