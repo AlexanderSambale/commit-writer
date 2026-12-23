@@ -29,8 +29,21 @@ const NO_GITMOJI = typeof process !== 'undefined'
 // never tell us a footer was actually written.
 const BREAKING_FOOTER = /^BREAKING[ -]CHANGE\b/m;
 
+// HEADER groups: 1 type, 2 scope, 3 breakmark, 4 gitmoji code, 5 subject.
+const SUBJECT_GROUP = 5;
+
 function hasBreakingMarker(parsed: ParsedCommit): boolean {
   return BREAKING_MARK.test(String(parsed.header ?? '').trim());
+}
+
+// subjectStartsCapitalized: first word of the subject is not lowercase —
+// a gitmoji code may precede it (`:sparkles: Add login`) and is skipped.
+function subjectStartsCapitalized(parsed: ParsedCommit): boolean {
+  const match = HEADER.exec(String(parsed.header ?? '').trim());
+  const subject = match?.[SUBJECT_GROUP] ?? '';
+  const first = subject.trimStart()[0];
+  if (first === undefined) return false;
+  return first === first.toUpperCase() && first !== first.toLowerCase();
 }
 
 function hasBreakingFooter(parsed: ParsedCommit): boolean {
@@ -48,6 +61,7 @@ export default {
     'body-max-line-length': [2, 'always', 72],
     'breaking-requires-footer': [2, 'always'],
     'gitmoji-shape': [2, 'always'],
+    'subject-capital': [2, 'always'],
   },
   plugins: [
     {
@@ -61,6 +75,14 @@ export default {
             `header must read "type(scope)?: :gitmoji: subject" — exactly one :code: `
               + `between the colon and the subject, e.g. "feat(auth): :sparkles: add login"; `
               + `got: ${JSON.stringify(header)}`,
+          ];
+        },
+        'subject-capital': (parsed: ParsedCommit): [boolean, string] => {
+          if (subjectStartsCapitalized(parsed)) return [true, ''];
+          return [
+            false,
+            'subject must start with a capital letter (first word after the gitmoji), '
+              + `e.g. "feat(auth): :sparkles: Add login"; got: ${JSON.stringify(String(parsed.header ?? '').trim())}`,
           ];
         },
         'breaking-requires-footer': (parsed: ParsedCommit): [boolean, string] => {
