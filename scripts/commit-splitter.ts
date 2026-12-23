@@ -111,7 +111,7 @@ function writeContext(path: string, candidate: string, errors: string, table: st
 function rebuild(
   range: Range,
   plans: Array<string[][]>,
-  verbose: boolean,
+  verbose: boolean | undefined,
 ): Array<{ original: string; new: string[] }> {
   let parent = baseOf(range);
   const out: Array<{ original: string; new: string[] }> = [];
