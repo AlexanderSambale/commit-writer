@@ -13,7 +13,7 @@
 
 import { parseArgs, usageLine } from './lib/args.ts';
 import { CodedError } from './lib/git.ts';
-import { rangeFromFirstLast, resolveRange } from './lib/range.ts';
+import { resolveRange, suffixOf } from './lib/range.ts';
 import { runSplitter } from './commit-splitter.ts';
 import { runWriter } from './commit-writer.ts';
 import type { WriterResult } from './commit-writer.ts';
@@ -33,6 +33,8 @@ export interface RebaseResult {
   branch: string;
   split: SplitterResult;
   write: WriterResult;
+  // number of commits after END that were replayed verbatim onto the branch
+  suffixCount: number;
 }
 
 // firstLast: the range endpoint shas across the splitter's output.
@@ -48,6 +50,9 @@ export function runRebase(opts: RebaseOpts): RebaseResult {
   const start7 = range.parentRows[0].sha.slice(0, 7);
   const end7 = range.sha.slice(0, 7);
   const branch = `rebase/${start7}-${end7}`;
+  // the tail after END is NOT rewritten; record it now, before the splitter
+  // moves HEAD, so the produced branch keeps the original commits alive.
+  const suffix = suffixOf(range, 'HEAD');
 
   const split = runSplitter({
     model: opts.model, thinking: opts.thinking, verbose: opts.verbose, range,
@@ -59,13 +64,15 @@ export function runRebase(opts: RebaseOpts): RebaseResult {
     verbose: opts.verbose,
     range: rangeFromFirstLast(sl.first, sl.last),
     branch,
+    suffix,
   });
   const rewritten = write.commits.length;
   process.stdout.write(`summary: ${branch} = ${range.parentRows.length} original → `
-    + `${rewritten} split commits → ${rewritten} rewritten\n`);
+    + `${rewritten} split commits → ${rewritten} rewritten`
+    + ` (+${suffix.length} suffix kept)\n`);
   process.stdout.write(`verify: git diff ${range.sha}..${branch} (must be empty)\n`);
   process.stdout.write(`intermediate: ${split.branch} (left in place)\n`);
-  return { branch, split, write };
+  return { branch, split, write, suffixCount: suffix.length };
 }
 
 function main(): void {
