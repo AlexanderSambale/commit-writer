@@ -234,7 +234,10 @@ export function insertGitmoji(
   const [, type, scope, breakmark, subject] = match;
   const existing = EXISTING_CODE.exec(subject)?.[1];
   const stripped = subject.replace(EXISTING_CODE, '').trim();
-  const code = pickGitmoji(type, breakmark === '!', files, `${stripped}${body}`, existing);
+  const fullText = `${stripped}${body}`;
+  const breaking = breakmark === '!';
+  const code = pickGitmoji(type, breaking, files, fullText, existing);
+  onChoice?.(explainGitmoji(type, breaking, files, fullText, existing));
   const prefix = `${type}${scope ? `(${scope})` : ''}${breakmark}: :${code}: `;
   return `${prefix}${stripped}${body}`;
 }
