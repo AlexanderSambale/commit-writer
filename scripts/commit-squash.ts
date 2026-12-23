@@ -12,11 +12,12 @@
 // Usage: commit-squash.ts --model <pattern> [--thinking <level>] <START> [END]
 // Range is INCLUSIVE of START. A single hash means `SHA^..HEAD`.
 
-import { existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { parseArgs } from './lib/args.ts';
+import { assetPath } from './lib/paths.ts';
 import { parsePlanStrict, validatePlan } from './lib/squash.ts';
 import type { CommitInfo, SquashPlan } from './lib/squash.ts';
 import type { Change } from './lib/git.ts';
@@ -50,7 +51,7 @@ function preflight(): void {
   if (!hasCommand('node')) throw new CodedError('node not found on PATH');
   if (!hasCommand('git')) throw new CodedError('git not found on PATH');
   process.chdir(repoRoot());
-  if (!existsSync(PROMPT)) throw new CodedError(`system prompt missing: ${PROMPT}`);
+  assetPath(PROMPT);
 }
 
 // changeTable: name-status rows the model may reason about (renames shown as
@@ -125,7 +126,7 @@ function decidePlan(
       : ` Repair context: ${writeContext(ctxFile, candidate, errors, input)}`;
     const raw = stripFences(runPi(
       `Squash/reorder plan for range ${start7}..${end7}.${ctx}\n\n${context}`,
-      { prompt: PROMPT, model: opts.model, thinking: opts.thinking },
+      { prompt: assetPath(PROMPT), model: opts.model, thinking: opts.thinking },
     ));
     const parsed = parsePlanStrict(raw);
     if (!parsed.ok) return { ok: false, errors: parsed.errors, candidate: raw };
@@ -242,7 +243,7 @@ function main(): void {
 }
 
 // cli: only when executed directly; importing this module must not run main().
-if (process.argv[1]?.endsWith('commit-squash.ts')) {
+if (process.argv[1]?.endsWith('commit-squash.ts') || process.argv[1]?.endsWith('commit-squash.js')) {
   let exitCode = 0;
   try {
     main();

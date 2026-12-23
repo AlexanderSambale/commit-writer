@@ -11,7 +11,7 @@
 // Usage: commit-splitter.ts --model <pattern> [--thinking <level>] [-v] <START> [END]
 // Range is INCLUSIVE of START. A single hash means `SHA^..HEAD`.
 
-import { existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
