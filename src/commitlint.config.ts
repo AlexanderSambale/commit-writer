@@ -54,6 +54,9 @@ function hasBreakingFooter(parsed: ParsedCommit): boolean {
 export default {
   extends: ['@commitlint/config-conventional'],
   rules: {
+    // A capitalized first word trips the conventional preset's default
+    // `subject-case` (sentence-case ban); subject-capital is the casing rule.
+    'subject-case': [0],
     'type-enum': [
       2,
       'always',
