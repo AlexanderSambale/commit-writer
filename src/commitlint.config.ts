@@ -77,7 +77,7 @@ export default {
           return [
             false,
             `header must read "type(scope)?: :gitmoji: subject" — exactly one :code: `
-              + `between the colon and the subject, e.g. "feat(auth): :sparkles: add login"; `
+              + `between the colon and the subject, e.g. "feat(auth): :sparkles: Add login"; `
               + `got: ${JSON.stringify(header)}`,
           ];
         },
