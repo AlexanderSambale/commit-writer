@@ -29,8 +29,9 @@ const NO_GITMOJI = typeof process !== 'undefined'
 // never tell us a footer was actually written.
 const BREAKING_FOOTER = /^BREAKING[ -]CHANGE\b/m;
 
-// HEADER groups: 1 type, 2 scope, 3 breakmark, 4 gitmoji code, 5 subject.
-const SUBJECT_GROUP = 5;
+// Header with the gitmoji still optional: used by subject-capital so it also
+// fires on the pre-insertion lint (COMMIT_LINT_NO_GITMOJI=1).
+const HEADER_NO_GITMOJI = /^\w+(?:\([a-z0-9-]+\))?!?:\s*(?::[a-z0-9_+-]+:\s*)?(.*)$/;
 
 function hasBreakingMarker(parsed: ParsedCommit): boolean {
   return BREAKING_MARK.test(String(parsed.header ?? '').trim());
@@ -39,8 +40,8 @@ function hasBreakingMarker(parsed: ParsedCommit): boolean {
 // subjectStartsCapitalized: first word of the subject is not lowercase —
 // a gitmoji code may precede it (`:sparkles: Add login`) and is skipped.
 function subjectStartsCapitalized(parsed: ParsedCommit): boolean {
-  const match = HEADER.exec(String(parsed.header ?? '').trim());
-  const subject = match?.[SUBJECT_GROUP] ?? '';
+  const match = HEADER_NO_GITMOJI.exec(String(parsed.header ?? '').trim());
+  const subject = match?.[1] ?? '';
   const first = subject.trimStart()[0];
   if (first === undefined) return false;
   return first === first.toUpperCase() && first !== first.toLowerCase();
