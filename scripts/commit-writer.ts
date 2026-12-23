@@ -86,6 +86,7 @@ function generateMessage(
     const msg = insertGitmoji(handed, files, opts.verbose ? reportChoice(hash) : undefined);
     const full = lintCheck(msg, { gitmoji: true });
     if (!full.ok) return { ok: false, errors: full.errors, candidate: raw };
+    if (opts.verbose) process.stdout.write(`${msg}\n`);
     return { ok: true, value: { msg } };
   }, 3, (round, errors) => {
     process.stderr.write(`${NAME}: ${hash} failed lint (round ${round}/3), retrying\n`);
