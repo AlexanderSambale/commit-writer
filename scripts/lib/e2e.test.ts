@@ -264,6 +264,20 @@ test('writer hands a colonless generation to the linter as a repaired header', (
   } finally { repo.cleanup(); }
 });
 
+test('writer -v on the default path reports only scored near-misses, not 0 padding', () => {
+  const { repo, commit } = setupSplitRepo();
+  try {
+    fakePi(repo, ['feat(script): add the code']);
+    fakeNpx(repo);
+    const r = runScript(repo, 'commit-writer.ts', ['--model', 'm', '-v', commit]);
+    assert.equal(r.status, 0, r.stderr);
+    const line = /gitmoji :\w+: \(default\) — no candidate cleared threshold; scored: (.+)$/m
+      .exec(r.stderr)?.[0] ?? '';
+    assert.notEqual(line, '', `default line missing:\n${r.stderr}`);
+    assert.doesNotMatch(line, /: 0(,|$)/, 'a zero is a sentinel, not a measurement');
+  } finally { repo.cleanup(); }
+});
+
 test('writer -v prints the gitmoji choice with the top 3 scored candidates', () => {
   const { repo, commit } = setupSplitRepo();
   try {
