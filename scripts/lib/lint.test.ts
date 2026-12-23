@@ -18,3 +18,9 @@ test('repairHeader leaves a well-formed header, body, and prose alone', () => {
   assert.equal(repairHeader('not a header at all'), 'not a header at all');
   assert.equal(repairHeader('wip'), 'wip');
 });
+
+test('lintMessage emits the repaired text it linted', () => {
+  let emitted = '';
+  lintMessage('feat add thing', { gitmoji: false }, (candidate) => { emitted = candidate; });
+  assert.equal(emitted, 'feat: add thing');
+});
