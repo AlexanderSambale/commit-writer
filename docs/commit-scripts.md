@@ -330,7 +330,7 @@ so the step is idempotent and safe to re-run.
 ```bash
 # from a commit: paths come from git, message on stdin
 gitmoji-insert abc1234 <<< "feat(auth): add login endpoint"
-# feat(auth): :sparkles: add login endpoint
+# feat(auth): :sparkles: Add login endpoint
 
 # without git
 gitmoji-insert --files src/i18n/en.json --header "feat: add de locale"
@@ -388,7 +388,7 @@ You normally don't invoke this directly; `commit-writer.ts` runs commitlint
 with `--config scripts/commitlint.config.ts`. To lint a message by hand:
 
 ```bash
-echo "feat(auth): :sparkles: add login endpoint" \
+echo "feat(auth): :sparkles: Add login endpoint" \
   | npx -y @commitlint/cli@21 --config scripts/commitlint.config.ts
 ```
 
