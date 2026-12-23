@@ -1,6 +1,6 @@
 // commitlint gateway. One call per candidate message; no state.
 // `gitmoji: false` sets COMMIT_LINT_NO_GITMOJI=1, which makes
-// scripts/commitlint.config.ts skip only the `gitmoji-shape` rule.
+// src/commitlint.config.ts skip only the `gitmoji-shape` rule.
 // The gateway also owns the one repair the writer hands over: a colonless
 // conventional header (`feat add x`) is normalised before linting, so
 // commitlint sees a real header instead of `subject-empty` + `type-empty`.
@@ -18,12 +18,12 @@ export interface LintOpts {
 
 // configPath: the packaged commitlint config (not cwd-relative, so it works
 // from any repo). An explicit `opts.config` still wins.
-const CONFIG_ASSET = 'scripts/commitlint.config.ts';
+const CONFIG_ASSET = 'src/commitlint.config.ts';
 const configPath = (override?: string): string => override ?? assetPath(CONFIG_ASSET);
 const CLI = ['-y', '@commitlint/cli@21'];
 
 // Conventional types commitlint's type-enum accepts (plus the `revert`
-// special). Kept in sync with scripts/commitlint.config.ts.
+// special). Kept in sync with src/commitlint.config.ts.
 const KNOWN_TYPES = new Set([
   'feat', 'fix', 'docs', 'style', 'refactor', 'perf', 'test', 'build', 'ci', 'chore', 'revert',
 ]);

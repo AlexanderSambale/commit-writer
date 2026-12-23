@@ -31,7 +31,7 @@ import type { Range, RangeCommit } from './lib/range.ts';
 
 const NAME = 'commit-writer';
 const PROMPT = 'system-prompts/commit-rewrite.md';
-const CONFIG = 'scripts/commitlint.config.ts';
+const CONFIG = 'src/commitlint.config.ts';
 
 export interface WriterOpts {
   model: string;

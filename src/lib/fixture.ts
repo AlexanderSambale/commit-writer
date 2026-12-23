@@ -23,7 +23,7 @@ function installScriptFiles(dir: string): void {
     'system-prompts/commit-split.md',
     'system-prompts/commit-squash.md',
     'system-prompts/commit-rewrite.md',
-    'scripts/commitlint.config.ts',
+    'src/commitlint.config.ts',
   ]) {
     mkdirSync(join(dir, rel, '..'), { recursive: true });
     writeFileSync(join(dir, rel), readFileSync(join(repoRoot, rel)));
