@@ -4,15 +4,19 @@
 // here is what the repair loop sees when a header is missing or malformed.
 // Note: commitlint v21 ignores object-form parserPreset.headerPattern, so the
 // shape is enforced as an explicit rule, not via the parser.
+// `extends` is what installs the parser preset: without it commitlint parses
+// nothing (type/scope/subject/notes all null), so every rule silently passes.
 // Loaded by commitlint via jiti (TypeScript config supported).
 
 const HEADER = /^(\w+)(?:\(([a-z0-9-]+)\))?(!?): :([a-z0-9_+-]+): (.+)$/;
 
+// The `!` breaking marker sits right before the colon: `type(scope)!: subject`.
+// commitlint v21 does not expose a `breakmark` field, so read it off the header.
+const BREAKING_MARK = /^[A-Za-z]+(?:\([^()]*\))?!:/;
+
 type ParsedCommit = {
   header?: string | null;
-  breakmark?: string | null;
-  footer?: string | null;
-  notes?: Array<{ title?: string; text?: string }>;
+  raw?: string | null;
 };
 
 // COMMIT_LINT_NO_GITMOJI=1 disables only the header gitmoji check; used before
@@ -20,15 +24,21 @@ type ParsedCommit = {
 const NO_GITMOJI = typeof process !== 'undefined'
   && process.env?.COMMIT_LINT_NO_GITMOJI === '1';
 
-const BREAKING_FOOTER = /^BREAKING[ -]CHANGE\b/;
+// Scanned over the raw message, not `parsed.notes`: the conventional preset
+// synthesizes a BREAKING CHANGE note from the header `!` alone, so a note can
+// never tell us a footer was actually written.
+const BREAKING_FOOTER = /^BREAKING[ -]CHANGE\b/m;
+
+function hasBreakingMarker(parsed: ParsedCommit): boolean {
+  return BREAKING_MARK.test(String(parsed.header ?? '').trim());
+}
 
 function hasBreakingFooter(parsed: ParsedCommit): boolean {
-  const notes = Array.isArray(parsed.notes) ? parsed.notes : [];
-  if (notes.some((note) => BREAKING_FOOTER.test(String(note?.title ?? '')))) return true;
-  return BREAKING_FOOTER.test(String(parsed.footer ?? ''));
+  return BREAKING_FOOTER.test(String(parsed.raw ?? ''));
 }
 
 export default {
+  extends: ['@commitlint/config-conventional'],
   rules: {
     'type-enum': [
       2,
@@ -54,7 +64,7 @@ export default {
           ];
         },
         'breaking-requires-footer': (parsed: ParsedCommit): [boolean, string] => {
-          if (parsed.breakmark !== '!') return [true, ''];
+          if (!hasBreakingMarker(parsed)) return [true, ''];
           if (hasBreakingFooter(parsed)) return [true, ''];
           return [
             false,
