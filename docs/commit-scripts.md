@@ -146,13 +146,14 @@ longer gets labeled by that path alone.
 ## `commit-writer.ts` — rewrite a range
 
 ```text
-node scripts/commit-writer.ts --model <pattern> [--thinking <level>] <START> [END]
+node scripts/commit-writer.ts --model <pattern> [--thinking <level>] [-v] <START> [END]
 ```
 
 | Arg | Meaning |
 |---|---|
 | `--model <pattern>` | **Required.** Model passed to `pi`. No default. |
 | `--thinking <level>` | Optional. Passed through to `pi`. |
+| `-v` | Optional. Echo each accepted message to stdout (plus the gitmoji scoreboard on stderr). |
 | `<START>` | **Required.** Oldest commit to rewrite. Both ends inclusive. |
 | `[END]` | Optional, defaults to `HEAD`. |
 
