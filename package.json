@@ -1,6 +1,6 @@
 {
   "name": "commit-scripts",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Rewrite git history with a noninteractive pi agent: split, squash, rewrite messages, clean scratch branches",
   "license": "MIT",
   "type": "module",
