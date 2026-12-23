@@ -162,11 +162,7 @@ export function pickGitmoji(
 ): string {
   if (type === 'revert') return 'rewind';
   if (breaking) return 'boom';
-  const scores = scoreOf(message, files);
-  // The declared type is itself evidence: a `docs:` header whose diff also
-  // touches tests keeps `:memo:`. Bump the type's own code so it competes.
-  const own = TYPE_DEFAULTS[type];
-  if (own && scores.has(own)) scores.set(own, (scores.get(own) ?? 0) + TYPE_BONUS);
+  const scores = scoreOfWithType(type, message, files);
   const winner = bestRule(scores);
   if (existing) {
     const total = scores.get(existing) ?? 0;
