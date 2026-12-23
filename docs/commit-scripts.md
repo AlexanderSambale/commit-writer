@@ -14,15 +14,32 @@ gitmoji** format (`type(scope)?: :gitmoji: subject`).
 - **`commit-rebase.ts`** — wrapper: splitter → squash → writer, producing
   `rebase/…`.
 
+## Install
+
+The package ships compiled JavaScript and exposes one binary per command:
+
+```bash
+npm install -g commit-scripts   # or: npm install --save-dev commit-scripts
+```
+
+```text
+commit-splitter   commit-squash   commit-writer
+commit-rebase     branch-cleanup  gitmoji-insert
+```
+
+The binaries resolve their assets (system prompts, commitlint config) from
+the installed package, so they work from any git repo regardless of cwd.
+
 ## What's in `scripts/`
 
 | File | Role | Run as |
 |---|---|---|
-| `commit-splitter.ts` | Split a range into atomic commits (file-level partition) | `node scripts/commit-splitter.ts …` |
-| `commit-squash.ts` | Squash/reorder commits: ordered group plan per range | `node scripts/commit-squash.ts …` |
-| `commit-writer.ts` | Rewrite messages: generate + insert gitmoji + lint + rebuild | `node scripts/commit-writer.ts …` |
-| `commit-rebase.ts` | Wrapper: splitter → squash → writer → `rebase/…` | `node scripts/commit-rebase.ts …` |
-| `gitmoji-insert.ts` | Rule-based gitmoji insertion into one header (last step, no model) | `node scripts/gitmoji-insert.ts <SHA> < message.txt` |
+| `commit-splitter.ts` | Split a range into atomic commits (file-level partition) | `commit-splitter …` |
+| `commit-squash.ts` | Squash/reorder commits: ordered group plan per range | `commit-squash …` |
+| `commit-writer.ts` | Rewrite messages: generate + insert gitmoji + lint + rebuild | `commit-writer …` |
+| `commit-rebase.ts` | Wrapper: splitter → squash → writer → `rebase/…` | `commit-rebase …` |
+| `gitmoji-insert.ts` | Rule-based gitmoji insertion into one header (last step, no model) | `gitmoji-insert <SHA> < message.txt` |
+| `branch-cleanup.ts` | Delete leftover `split/`, `squash/`, `rewrite/`, `rebase/` branches | `branch-cleanup [--dry-run] [-v]` |
 | `commitlint.config.ts` | commitlint rules (type enum + header shape + body width + breaking footer) | loaded by `@commitlint/cli` |
 | `lib/git.ts` | Shared git plumbing, process helpers, repo root, identity | imported |
 | `lib/range.ts` | Inclusive range resolution, single-hash, root, merge check | imported |
@@ -32,9 +49,12 @@ gitmoji** format (`type(scope)?: :gitmoji: subject`).
 | `lib/squash.ts` | Squash-plan parse + coverage/rename validator | imported |
 | `lib/pipeline.ts` | Per-group tree construction (`read-tree` + `--cacheinfo`) | imported |
 | `lib/args.ts` | Shared CLI flag parsing | imported |
+| `lib/paths.ts` | Package asset resolution (`system-prompts/`, commitlint config) | imported |
+| `lib/is-main.ts` | Entrypoint check (works through npm bin symlinks) | imported |
 
-All scripts are plain TypeScript run directly by Node — **no build step**.
-Node ≥ 22.6 is required (native type stripping). This repo ships Node 26.
+Sources are TypeScript; `npm run build` compiles them to `dist/` (Node ≥ 22.6
+runs the sources directly with native type stripping, so no build is needed for
+development). This repo ships Node 26.
 
 The writer appends `system-prompts/commit-rewrite.md`, the splitter
 `system-prompts/commit-split.md` and the squasher
@@ -49,7 +69,7 @@ The writer appends `system-prompts/commit-rewrite.md`, the splitter
 - **`npx`** able to fetch `@commitlint/cli@21` (cached after first run) —
   needed by the writer and the wrapper; the splitter and squasher run no lint.
 
-The `commit-writer.ts` orchestrator preflights all of these and fails fast
+The `commit-writer` orchestrator preflights all of these and fails fast
 with a clear message if anything is missing.
 
 ## Range semantics
