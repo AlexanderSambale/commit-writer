@@ -344,6 +344,8 @@ test('wrapper keeps the prefix and suffix around the rewritten range', () => {
     const rebase = /summary: (rebase\/\S+)/.exec(r.stdout)![1];
     // full history preserved: base + c1 + rewritten c2 + c3
     assert.equal(repo.git(['rev-list', '--count', rebase]), '4');
+    // prefix (c1, before START) must still be an ancestor of the branch
+    assert.equal(repo.git(['rev-list', '--count', `${base}..${rebase}`]), '3');
     // the suffix commit must still be the tip
     assert.equal(repo.git(['log', '-1', '--format=%s', rebase]), 'feat(three): add d');
     // tree at tip identical to the original branch tip
