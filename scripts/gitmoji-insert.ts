@@ -133,9 +133,11 @@ export interface ScoredCode {
   score: number;
 }
 
-// ranked: candidates at or above threshold, best first. Within
-// THRESHOLD_MARGIN of the top, RULE order decides; the rest follow by score.
-// Wildcards and unknown codes rank last, then code name for determinism.
+// ranked: candidates at or above threshold, ordered for display: highest score
+// first, then rule order (wildcards/unknown last), then code name. The first
+// entry is the winner, matching pickGitmoji's decision: candidates within
+// THRESHOLD_MARGIN of the top are near-ties, resolved by rule order, so the
+// displayed list puts the winner first even when a near-tie scored higher.
 export function ranked(scores: Map<string, number>): ScoredCode[] {
   const entries = [...scores.entries()].filter(([, s]) => s >= GITMOJI_THRESHOLD);
   if (entries.length === 0) return [];
@@ -144,7 +146,10 @@ export function ranked(scores: Map<string, number>): ScoredCode[] {
   const far = entries.filter(([, s]) => top - s > THRESHOLD_MARGIN);
   near.sort((a, b) => rankOf(a[0]) - rankOf(b[0]) || a[0].localeCompare(b[0]));
   far.sort((a, b) => b[1] - a[1] || rankOf(a[0]) - rankOf(b[0]));
-  return [...near, ...far].map(([code, score]) => ({ code, score }));
+  const winner = near[0];
+  const rest = [...near.slice(1), ...far]
+    .sort((a, b) => b[1] - a[1] || rankOf(a[0]) - rankOf(b[0]) || a[0].localeCompare(b[0]));
+  return [winner, ...rest].map(([code, score]) => ({ code, score }));
 }
 
 // bestRule: winner of ranked(), kept for pickGitmoji.
