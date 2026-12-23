@@ -120,7 +120,7 @@ type(scope)?: :gitmoji: subject
 - **scope** — optional, one lowercase word `[a-z0-9-]+` in parentheses.
 - **`!`** — only directly before the colon, for breaking changes.
 - **gitmoji** — exactly one `:code:`, inserted by `gitmoji-insert.ts` (never written by the model).
-- **subject** — English, imperative mood, ≤ 72 chars, no trailing period.
+- **subject** — English, imperative mood, first word starts with a capital letter, ≤ 72 chars, no trailing period.
 - **body** — optional, after a blank line, lines ≤ 72 chars.
 
 ### How the gitmoji is chosen
@@ -362,6 +362,8 @@ Enforces:
 - `gitmoji-shape` — header must read `type(scope)?: :gitmoji: subject`. commitlint
   v21 ignores an object-form `parserPreset.headerPattern`, so the shape is an
   explicit rule instead.
+- `subject-capital` — the first word of the subject (after the gitmoji) starts
+  with a capital letter: `feat(auth): :sparkles: Add login`, not `add login`.
 
 **`COMMIT_LINT_NO_GITMOJI=1`** disables only the `gitmoji-shape` check (used
 by the writer's pre-insertion lint; `lib/lint.ts` sets it per `lintCheck`
