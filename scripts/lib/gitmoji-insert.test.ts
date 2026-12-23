@@ -5,8 +5,25 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  GITMOJI_THRESHOLD, explainGitmoji, insertGitmoji, pickGitmoji,
+  GITMOJI_THRESHOLD, addMissingColon, explainGitmoji, insertGitmoji, pickGitmoji,
 } from '../gitmoji-insert.ts';
+
+test('addMissingColon inserts the colon a colonless header is missing', () => {
+  assert.equal(addMissingColon('feat add thing'), 'feat: add thing');
+  assert.equal(addMissingColon('feat(auth) add login'), 'feat(auth): add login');
+  assert.equal(addMissingColon('feat(auth)! add login'), 'feat(auth)!: add login');
+});
+
+test('addMissingColon leaves a well-formed header, body, and prose alone', () => {
+  assert.equal(addMissingColon('feat(auth): add login'), 'feat(auth): add login');
+  assert.equal(addMissingColon('feat add thing\n\nbody'), 'feat: add thing\n\nbody');
+  assert.equal(addMissingColon('not a header at all'), 'not a header at all');
+  assert.equal(addMissingColon('wip'), 'wip');
+});
+
+test('insertGitmoji repairs a colonless header before placing the gitmoji', () => {
+  assert.equal(insertGitmoji('feat add thing', ['src/a.ts']), 'feat: :sparkles: add thing');
+});
 
 test('path clue alone picks the matching gitmoji', () => {
   assert.equal(pickGitmoji('feat', false, ['scripts/tool.ts'], 'feat: add tool'), 'hammer');
