@@ -76,3 +76,12 @@ export function rangeFromFirstLast(first: string, last: string): Range {
 export function baseOf(range: Range): string {
   return range.parentRows[0]?.parent ?? '';
 }
+
+// suffixOf: commits after END up to the tip of the branch the range came from.
+// Empty when END is already the tip. Used by the wrapper to re-attach the tail
+// that the range rewrite does not cover.
+export function suffixOf(range: Range, tip: string): RangeCommit[] {
+  if (revParse(tip) === revParse(range.sha)) return [];
+  if (!isAncestor(range.sha, tip)) throw new CodedError('END is not an ancestor of the tip');
+  return rowsFor([`${range.sha}..${revParse(tip)}`]);
+}
