@@ -39,7 +39,8 @@ test('existing gitmoji is kept only when it clears the threshold', () => {
 
 test('insertGitmoji capitalizes the subject first word before lint', () => {
   assert.equal(insertGitmoji('feat: add login', ['src/a.ts']), 'feat: :sparkles: Add login');
-  assert.equal(insertGitmoji('feat: :zap: add login', ['src/a.ts']), 'feat: :zap: Add login');
+  const kept = insertGitmoji('feat: :zap: speed up cache', ['src/a.ts']);
+  assert.equal(kept, 'feat: :zap: Speed up cache');
 });
 
 test('insertGitmoji leaves an already-capitalized or non-letter subject alone', () => {
