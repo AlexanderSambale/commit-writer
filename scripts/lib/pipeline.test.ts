@@ -154,6 +154,20 @@ test('rangeFromFirstLast rebuilds the inclusive span (root-aware)', () => {
   } finally { repo.cleanup(); }
 });
 
+// A mid-history span must hang off the commit before FIRST, not off FIRST's
+// own parent chain: otherwise a rewritten chain silently drops every earlier
+// commit of the original branch from the produced branch.
+test('rangeFromFirstLast keeps the chain base for a mid-history span', () => {
+  const { repo, c1, c2, c3 } = setup();
+  try {
+    inRepo(repo, () => {
+      const r = rangeFromFirstLast(c2, c3);
+      assert.deepEqual(r.parentRows.map((x) => x.sha), [c2, c3]);
+      assert.equal(baseOf(r), c1);
+    });
+  } finally { repo.cleanup(); }
+});
+
 test('groupTree handles a deletion (rename source) in a split group', () => {
   const repo = makeRepo();
   try {
