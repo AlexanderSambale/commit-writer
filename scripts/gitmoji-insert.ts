@@ -272,10 +272,9 @@ export function insertGitmoji(
   files: string[],
   onChoice?: (choice: GitmojiChoice) => void,
 ): string {
-  const repaired = addMissingColon(message);
-  const cut = repaired.indexOf('\n');
-  const header = (cut < 0 ? repaired : repaired.slice(0, cut)).trimEnd();
-  const body = cut < 0 ? '' : repaired.slice(cut);
+  const cut = message.indexOf('\n');
+  const header = (cut < 0 ? message : message.slice(0, cut)).trimEnd();
+  const body = cut < 0 ? '' : message.slice(cut);
   const match = HEADER.exec(header);
   if (!match) return message;
   const [, type, scope, breakmark, subject] = match;
