@@ -41,10 +41,14 @@ function main(argv: string[]): number {
   return 0;
 }
 
-try {
-  process.exitCode = main(process.argv.slice(2));
-} catch (e) {
-  const err = e as CodedError;
-  console.error(err.message);
-  process.exitCode = err.code ?? 1;
+// cli: only when executed directly; importing this module must not run main().
+const invoked = process.argv[1] ?? '';
+if (invoked.endsWith('branch-cleanup.ts') || invoked.endsWith('branch-cleanup.js')) {
+  try {
+    process.exitCode = main(process.argv.slice(2));
+  } catch (e) {
+    const err = e as CodedError;
+    console.error(err.message);
+    process.exitCode = err.code ?? 1;
+  }
 }
