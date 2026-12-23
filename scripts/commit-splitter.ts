@@ -107,9 +107,11 @@ function writeContext(path: string, candidate: string, errors: string, table: st
 // rebuild: commits -> new shas per original commit, oldest first.
 // Kept: same tree + original message verbatim. Split: one commit per group,
 // tree = parent tree + group blobs from the original commit, message `wip`.
+// verbose: one progress line per commit (split or skip) on stderr.
 function rebuild(
   range: Range,
   plans: Array<string[][]>,
+  verbose: boolean,
 ): Array<{ original: string; new: string[] }> {
   let parent = baseOf(range);
   const out: Array<{ original: string; new: string[] }> = [];
