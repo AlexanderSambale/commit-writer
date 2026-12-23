@@ -313,12 +313,10 @@ node scripts/gitmoji-insert.ts --files src/i18n/en.json --header "feat: add de l
 
 - Exit `0` → message with gitmoji on stdout; body preserved verbatim.
 - Exit `1` → git error; exit `2` → usage.
-- A header whose `:` is missing (`feat add login`, `feat(auth) add login`,
-  `feat(auth)! add login`) gets the colon inserted before parsing, so commitlint
-  sees a real header instead of `subject-empty` + `type-empty`. Only a known
-  type (or `revert`) is repaired; a prose line is left alone.
 - A header it cannot parse is passed through untouched, so commitlint — not
   this script — reports the shape error to the repair loop.
+- It does not repair header shape: a colonless `feat add login` is the linter's
+  business (`lib/lint.ts` normalises it before commitlint parses).
 
 ## `commitlint.config.ts` — rules
 
