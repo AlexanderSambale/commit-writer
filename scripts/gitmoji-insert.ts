@@ -44,8 +44,27 @@ import { spawnSync } from 'node:child_process';
 
 // Header: type, optional scope, optional !, then the subject.
 const HEADER = /^(\w+)(?:\(([a-z0-9-]+)\))?(!?):\s*(.*)$/;
+// Header with the colon missing, e.g. `feat(auth) add login`, `feat add login`,
+// `feat(auth)! add login`. Group 3 is the whitespace that stood in for `:`.
+const HEADER_NO_COLON = /^(\w+)(?:\(([a-z0-9-]+)\))?(!?)\s+(.*)$/;
 // A gitmoji an earlier attempt may already have placed at the front of the subject.
 const EXISTING_CODE = /^:([a-z0-9_+-]+):\s*/;
+
+// addMissingColon: gitmoji-insert owns the header shape, so a model that omits
+// the `type(scope): ` colon is repaired here instead of surfacing as
+// commitlint's `subject-empty` + `type-empty` (the colon-less header parses as
+// a single empty type and empty subject). Anything that is not a recognizable
+// header is returned unchanged. Body is never touched.
+export function addMissingColon(message: string): string {
+  const cut = message.indexOf('\n');
+  const header = (cut < 0 ? message : message.slice(0, cut)).trimEnd();
+  const body = cut < 0 ? '' : message.slice(cut);
+  if (HEADER.test(header)) return message;
+  const match = HEADER_NO_COLON.exec(header);
+  if (!match) return message;
+  const [, type, scope, breakmark, subject] = match;
+  return `${type}${scope ? `(${scope})` : ''}${breakmark}: ${subject}${body}`;
+}
 
 const TYPE_DEFAULTS: Record<string, string> = {
   feat: 'sparkles',
