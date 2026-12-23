@@ -7,13 +7,12 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { isMain } from './is-main.ts';
 
 const IS_MAIN_URL = new URL('./is-main.ts', import.meta.url).href;
 
-test('isMain is false when this module is imported, not executed', () => {
+test('isMain is false when the module is imported, not executed', () => {
   // Running the test file: argv[1] is the test runner, not is-main.ts.
   assert.equal(isMain(IS_MAIN_URL), false);
 });
@@ -34,18 +33,10 @@ process.stdout.write(String(isMain(import.meta.url)));\n`);
   }
 });
 
-test('isMain returns false when argv has no entrypoint', () => {
-  const saved = process.argv[1];
-  const r = (() => {
-    try {
-      // Simulate `node --eval`, where argv[1] is absent.
-      const argv = process.argv;
-      // @ts-expect-error: intentionally shape argv for the check
-      process.argv = argv.slice(0, 1);
-      return fileURLToPath(IS_MAIN_URL) ? isMain(IS_MAIN_URL) : true;
-    } finally {
-      process.argv[1] = saved;
-    }
-  })();
-  assert.equal(r, false);
+test('isMain is false when there is no entrypoint (node --eval)', () => {
+  const r = spawnSync('node', ['--input-type=module', '--eval',
+    `import { isMain } from ${JSON.stringify(IS_MAIN_URL)};
+process.stdout.write(String(isMain(import.meta.url)));`], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, 'false');
 });
