@@ -121,21 +121,34 @@ const scoreOf = (subject: string, files: string[]): Map<string, number> => {
   return scores;
 };
 
-// bestRule: highest score >= threshold; within THRESHOLD_MARGIN of the top,
-// RULE order decides (wildcards and unknown codes rank last).
-const bestRule = (scores: Map<string, number>): string | undefined => {
+// rankOf: rule table position; wildcards and codes without a rule entry last.
+const rankOf = (code: string): number => {
+  const i = RULES.findIndex((r) => r.code === code);
+  if (i < 0) return WILDCARD_RANK + 1; // scored without a rule entry
+  return RULES[i].wildcard ? WILDCARD_RANK : i;
+};
+
+export interface ScoredCode {
+  code: string;
+  score: number;
+}
+
+// ranked: candidates at or above threshold, best first. Within
+// THRESHOLD_MARGIN of the top, RULE order decides; the rest follow by score.
+// Wildcards and unknown codes rank last, then code name for determinism.
+export function ranked(scores: Map<string, number>): ScoredCode[] {
   const entries = [...scores.entries()].filter(([, s]) => s >= GITMOJI_THRESHOLD);
-  if (entries.length === 0) return undefined;
+  if (entries.length === 0) return [];
   const top = Math.max(...entries.map(([, s]) => s));
   const near = entries.filter(([, s]) => top - s <= THRESHOLD_MARGIN);
-  const rank = (code: string): number => {
-    const i = RULES.findIndex((r) => r.code === code);
-    if (i < 0) return WILDCARD_RANK + 1; // scored without a rule entry
-    return RULES[i].wildcard ? WILDCARD_RANK : i;
-  };
-  near.sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]));
-  return near[0][0];
-};
+  const far = entries.filter(([, s]) => top - s > THRESHOLD_MARGIN);
+  near.sort((a, b) => rankOf(a[0]) - rankOf(b[0]) || a[0].localeCompare(b[0]));
+  far.sort((a, b) => b[1] - a[1] || rankOf(a[0]) - rankOf(b[0]));
+  return [...near, ...far].map(([code, score]) => ({ code, score }));
+}
+
+// bestRule: winner of ranked(), kept for pickGitmoji.
+const bestRule = (scores: Map<string, number>): string | undefined => ranked(scores)[0]?.code;
 
 // pickGitmoji: resolve the single gitmoji code for one commit (no colons).
 // `message` is the full commit text (subject + body); `existing` is a :code:
@@ -164,6 +177,49 @@ export function pickGitmoji(
   if (winner) return winner;
   // Unknown type: commitlint's type-enum rejects it; pick a neutral default.
   return TYPE_DEFAULTS[type] ?? 'sparkles';
+}
+
+// explainGitmoji: the decision plus the ranked scoreboard behind it, for -v.
+export interface GitmojiChoice {
+  code: string;
+  // Why `code` won: a hard override, a kept existing code, the scoreboard,
+  // or the type fallback.
+  reason: 'override' | 'existing' | 'scored' | 'default';
+  candidates: ScoredCode[];
+}
+
+export function explainGitmoji(
+  type: string,
+  breaking: boolean,
+  files: string[],
+  message = '',
+  existing?: string,
+): GitmojiChoice {
+  const code = pickGitmoji(type, breaking, files, message, existing);
+  const candidates = ranked(scoreOfWithType(type, message, files));
+  return { code, reason: reasonOf(type, breaking, code, candidates, existing), candidates };
+}
+
+// scoreOfWithType: scoreOf plus the declared-type bonus, so explain and
+// pickGitmoji see identical evidence.
+function scoreOfWithType(type: string, message: string, files: string[]): Map<string, number> {
+  const scores = scoreOf(message, files);
+  const own = TYPE_DEFAULTS[type];
+  if (own && scores.has(own)) scores.set(own, (scores.get(own) ?? 0) + TYPE_BONUS);
+  return scores;
+}
+
+function reasonOf(
+  type: string,
+  breaking: boolean,
+  code: string,
+  candidates: ScoredCode[],
+  existing?: string,
+): GitmojiChoice['reason'] {
+  if (type === 'revert' || breaking) return 'override';
+  if (existing && existing === code) return 'existing';
+  if (candidates.length > 0 && candidates[0].code === code) return 'scored';
+  return 'default';
 }
 
 // insertGitmoji: rewrite one message's header, body untouched. An unparseable
