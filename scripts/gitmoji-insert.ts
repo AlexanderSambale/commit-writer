@@ -253,9 +253,15 @@ function reasonOf(
 ): GitmojiChoice['reason'] {
   if (type === 'revert' || breaking) return 'override';
   if (existing && existing === code) return 'existing';
-  if (candidates.length > 0 && candidates[0].code === code) return 'scored';
+  const winner = candidates[0];
+  if (winner && isScoredWinner(winner, code)) return 'scored';
   return 'default';
 }
+
+// isScoredWinner: the board's first entry is a real (threshold-clearing) score
+// and it is the code that won. Padding entries (score 0) are never a win.
+const isScoredWinner = (winner: ScoredCode, code: string): boolean =>
+  winner.score >= GITMOJI_THRESHOLD && winner.code === code;
 
 // insertGitmoji: rewrite one message's header, body untouched. An unparseable
 // header is returned as-is so commitlint (not this step) reports the shape error.
