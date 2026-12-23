@@ -30,22 +30,40 @@ const KNOWN_TYPES = new Set([
 
 // Header: type, optional scope, optional !, then the subject.
 const HEADER = /^(\w+)(?:\(([a-z0-9-]+)\))?(!?):\s*(.*)$/;
+
+// A gitmoji an earlier attempt may already have placed at the front of the
+// subject, before the letter that subject-capital cares about.
+const LEADING_CODE = /^(:[a-z0-9_+-]+:\s*)/;
 // Same header with the colon missing: group 3 is the whitespace that stood in
 // for `:` (e.g. `feat(auth) add login`, `feat add login`, `feat(auth)! add login`).
 const HEADER_NO_COLON = /^(\w+)(?:\(([a-z0-9-]+)\))?(!?)\s+(.*)$/;
 
-// repairHeader: give a colonless conventional header its `:` back. Only a known
-// type is repaired — a prose line that happens to start with a word and a space
-// is left for commitlint to reject. Body is never touched.
+// capitalizeSubject: upper-case the first letter of the subject so commitlint
+// `subject-capital` passes without a repair round. A leading `:code:` is
+// skipped; a non-letter first char is left alone.
+function capitalizeSubject(subject: string): string {
+  const code = LEADING_CODE.exec(subject)?.[1] ?? '';
+  const rest = subject.slice(code.length);
+  return code + rest.replace(/^([a-z])/, (_m, c: string) => c.toUpperCase());
+}
+
+// repairHeader: normalise the header before commitlint parses it — give a
+// colonless conventional header its `:` back, and capitalise the subject's
+// first word. Only a known type is repaired — a prose line that happens to
+// start with a word and a space is left for commitlint to reject. Body is
+// never touched.
 export function repairHeader(message: string): string {
   const cut = message.indexOf('\n');
   const header = (cut < 0 ? message : message.slice(0, cut)).trimEnd();
   const body = cut < 0 ? '' : message.slice(cut);
-  if (HEADER.test(header)) return message;
-  const match = HEADER_NO_COLON.exec(header);
-  if (!match || !KNOWN_TYPES.has(match[1])) return message;
+  const match = HEADER.exec(header) ?? HEADER_NO_COLON.exec(header);
+  if (!match) return message;
+  if (!HEADER.test(header) && !KNOWN_TYPES.has(match[1])) return message;
   const [, type, scope, breakmark, subject] = match;
-  return `${type}${scope ? `(${scope})` : ''}${breakmark}: ${subject}${body}`;
+  const prefix = `${type}${scope ? `(${scope})` : ''}${breakmark}: `;
+  const fixed = capitalizeSubject(subject);
+  if (fixed === subject && HEADER.test(header)) return message;
+  return `${prefix}${fixed}${body}`;
 }
 
 // lintMessage: the writer's handoff to the linter. `emit` receives the message
