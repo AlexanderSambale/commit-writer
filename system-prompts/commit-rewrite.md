@@ -26,7 +26,6 @@ One header line, then optionally a blank line and a body:
 - subject: English, imperative mood ("add", not "added"/"adds"/"adding"), at most 72 chars, no trailing period.
 - body: only when the why is non-obvious, breaking, or needs migration notes; wrap lines at 72 chars; bullets use `-`.
 - Never: "this commit", first/second person, AI attribution, restating file names the scope already covers.
-- Never emit an emoji or a `:gitmoji:` code — one is inserted by a script afterwards, by rules.
 
 ## Keeping an existing message
 
@@ -36,6 +35,13 @@ you may output it unchanged. Otherwise rewrite it.
 ## Output
 
 Print ONLY the raw message. No code fences, no commentary, no quotes, no trailing whitespace.
+Before you do that run the following check, see rules: 
+
+```bash
+cat <<'EOF' | awk '{ if (length($0) > 72) print NR": "length($0)" chars" }'
+<raw message>
+EOF
+```
 
 ## Repair round
 
