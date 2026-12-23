@@ -276,6 +276,8 @@ test('writer -v prints the gitmoji choice with the top 3 scored candidates', () 
     assert.match(r.stderr, /:memo: /);
     const board = /gitmoji :\w+: \(\w+\) — (.+)$/m.exec(r.stderr)?.[1] ?? '';
     assert.equal(board.split(', ').length, 3, 'scoreboard lists 3 candidates');
+    // -v also echoes the accepted message to stdout.
+    assert.match(r.stdout, /^feat\(script\): :white_check_mark: add the code$/m);
   } finally { repo.cleanup(); }
 });
 
