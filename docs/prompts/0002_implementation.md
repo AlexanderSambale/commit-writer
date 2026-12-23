@@ -14,7 +14,7 @@ Supersedes the range semantics in 0001 (inclusive START, single hash = `SHA^..HE
 
 | # | Decision | Value |
 |---|---|---|
-| Q1 | Placement | standalone `scripts/commit-splitter.ts` |
+| Q1 | Placement | standalone `src/commit-splitter.ts` |
 | Q2 | Target | range; per-commit atomicity check; each commit kept-atomic or split into groups |
 | Q3 | Grouping | model proposes semantic groups (guidance: code→tests→docs), file partition enforced exactly-once; `.md` is its own default bucket (extension-based `defaultGroups` hint in the task line) |
 | Q4 | Granularity | file-level only (hunks out of scope); a rename is one indivisible unit — both paths are paired via `-M` name-status and must land in one group |
@@ -26,18 +26,18 @@ Supersedes the range semantics in 0001 (inclusive START, single hash = `SHA^..HE
 | Q10 | Atomicity verification | agent judgment from diff only; "tests pass per intermediate commit" NOT verified; within-file mixing out of scope; documented caveat |
 | Q11 | Lint gating | repair-round lint excludes gitmoji (`COMMIT_LINT_NO_GITMOJI=1`); `insertGitmoji` after repair passes; final full lint per message once |
 | Q12 | Per-commit call | exactly one pi call per commit + repair retries |
-| Q13 | Sharing | extract `scripts/lib/`; commit-writer and splitter import |
+| Q13 | Sharing | extract `src/lib/`; commit-writer and splitter import |
 | Q14 | Messages | model-generated for every commit when rewriting |
 | Q15 | Phase order | split decisions first (lint-free), then message rewrite phase; any failure aborts run |
 | Q16 | Range fix | commit-writer code + docs fixed to inclusive; docs state single-hash semantics |
-| Q17 | Module layout | `scripts/lib/`: `git.ts`, `lint.ts`, `generate.ts`, `range.ts` (public interfaces) |
+| Q17 | Module layout | `src/lib/`: `git.ts`, `lint.ts`, `generate.ts`, `range.ts` (public interfaces) |
 | Q18 | Testing | full battery: node:test unit, fixture git repo, fake-pi e2e, fake-npx lint gateway, golden CLI output |
 | Q19 | Range rules | two-arg: `START^..END`; **single hash `SHA` ≡ `SHA^..HEAD`** (NOT "that commit only"); root → parentless base; merge anywhere in selected commits → refuse |
 | Q20 | Commands | three: `commit-splitter.ts`, `commit-writer.ts`, wrapper `commit-rebase.ts` |
 | Q21 | Split-only messages | new split groups get literal `wip` (no index, no body) |
 | Q22 | Wrapper | calls splitter then commit-writer (writer applies no splitting); both runnable separately |
 | Q23 | Split-only lint | none — splitter runs no commitlint, no gitmoji-insert |
-| Q24 | Names | `scripts/commit-splitter.ts`, `scripts/commit-writer.ts`, `scripts/commit-rebase.ts` |
+| Q24 | Names | `src/commit-splitter.ts`, `src/commit-writer.ts`, `src/commit-rebase.ts` |
 | Q25 | Wrapper | writer runs over the split branch's full range, unchanged writer logic |
 | Q26 | Branch naming | splitter `split/<start7>-<end7>`; writer `rewrite/<start7>-<end7>`; wrapper final `rebase/<start7>-<end7>` |
 | Q27 | Intermediate branch | `split/…` left in place after wrapper finishes |
@@ -59,15 +59,15 @@ Supersedes the range semantics in 0001 (inclusive START, single hash = `SHA^..HE
 ## Files
 
 ```text
-scripts/commit-splitter.ts        # split-only (new)
-scripts/commit-writer.ts          # rewrite-only (existing; refactored to lib + inclusive range)
-scripts/commit-rebase.ts          # wrapper: splitter → writer (new)
-scripts/lib/git.ts                # git(), spawn helpers, repo root, hasCommand
-scripts/lib/range.ts              # inclusive range resolution, single-hash, root, merge check
-scripts/lib/lint.ts               # lintCheck(), gitmoji-insert gateway, COMMIT_LINT_NO_GITMOJI
-scripts/lib/generate.ts           # pi wrapper, stripFences, repair loop
-scripts/lib/*.test.ts             # node:test unit + fixture + fake-pi tests (Q18b)
-scripts/commitlint.config.ts      # env-gated gitmoji-shape (Q11)
+src/commit-splitter.ts        # split-only (new)
+src/commit-writer.ts          # rewrite-only (existing; refactored to lib + inclusive range)
+src/commit-rebase.ts          # wrapper: splitter → writer (new)
+src/lib/git.ts                # git(), spawn helpers, repo root, hasCommand
+src/lib/range.ts              # inclusive range resolution, single-hash, root, merge check
+src/lib/lint.ts               # lintCheck(), gitmoji-insert gateway, COMMIT_LINT_NO_GITMOJI
+src/lib/generate.ts           # pi wrapper, stripFences, repair loop
+src/lib/*.test.ts             # node:test unit + fixture + fake-pi tests (Q18b)
+src/commitlint.config.ts      # env-gated gitmoji-shape (Q11)
 system-prompts/commit-split.md    # splitter prompt (new)
 system-prompts/commit-rewrite.md  # append "keep unchanged if valid" clause (Q35/Q37)
 docs/commit-scripts.md            # add splitter/rebase, fix range + single-hash + HEAD docs
@@ -87,7 +87,7 @@ Root commit as START → parentless base (`git rev-list --reverse END` path).
 Merge commit in selected commits → exit 1 "linear history required".
 Exit codes: 0 success · 1 runtime · 2 usage.
 
-## `scripts/lib/` interfaces
+## `src/lib/` interfaces
 
 - `git.ts`: `git(args, opts?): string` (fails fast), `hasCommand`, `repoRoot`, `changedFiles(sha)`.
 - `range.ts`: `resolveRange(start, end?) -> { sha, parentRows: {sha, parent}[] }`
@@ -128,7 +128,7 @@ Exit codes: 0 success · 1 runtime · 2 usage.
 ## Writer changes
 
 - Refactor: move `git`, `lintCheck`, `stripFences`, pi wrapper, range logic to
-  `scripts/lib/` (Q17); behavior otherwise unchanged except inclusive range
+  `src/lib/` (Q17); behavior otherwise unchanged except inclusive range
   (Q9/Q16) and single-hash = `SHA^..HEAD` (Q19/Q30).
 - Repair rounds: `lintCheck(msg, {gitmoji:false})`; after pass →
   `insertGitmoji(msg, files)` → one final full lint (`{gitmoji:true}`); full-lint
@@ -155,7 +155,7 @@ Exit codes: 0 success · 1 runtime · 2 usage.
 
 ## Lint config change
 
-`scripts/commitlint.config.ts`: `gitmoji-shape` rule reads
+`src/commitlint.config.ts`: `gitmoji-shape` rule reads
 `process.env.COMMIT_LINT_NO_GITMOJI === '1'` → skip the rule (return `[true,'']`).
 commit-writer/splitter paths that lint pre-insertion set the var via
 `lintCheck` options; final full lint runs without it. Existing manual usage
@@ -189,7 +189,7 @@ unaffected (env unset).
 - Fake `npx` or env-injected lint result: lint-fail → repair loop; gitmoji
   gate honored.
 - Golden CLI output shape: report lines, `(1→3)` annotation, verify hints.
-- Run: `node --test scripts/lib/*.test.ts` (and e2e files).
+- Run: `node --test src/lib/*.test.ts` (and e2e files).
 
 ## Edge cases
 

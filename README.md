@@ -111,7 +111,7 @@ gitmoji-insert --files src/i18n/en.json --header "feat: add de locale"
 
 ```bash
 echo "feat(auth): :sparkles: Add login endpoint" \
-  | npx -y @commitlint/cli@21 --config scripts/commitlint.config.ts
+  | npx -y @commitlint/cli@21 --config src/commitlint.config.ts
 ```
 
 ## Verify, then adopt
@@ -143,9 +143,9 @@ directly, no build step).
 
 ## Layout
 
-- `scripts/` — the four history commands, `branch-cleanup.ts`,
+- `src/` — the four history commands, `branch-cleanup.ts`,
   `gitmoji-insert.ts`, `commitlint.config.ts`.
-- `scripts/lib/` — shared git plumbing, range/args parsing, lint gateway, pi
+- `src/lib/` — shared git plumbing, range/args parsing, lint gateway, pi
   wrapper, split partition/pipeline logic, squash plan validation,
   branch-cleanup selection, package asset resolution, entrypoint check.
 - `dist/` — compiled output (build artifact); `npm publish` ships this plus

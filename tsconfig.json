@@ -3,8 +3,12 @@
     "target": "ES2023",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "lib": ["ES2023"],
-    "types": ["node"],
+    "lib": [
+      "ES2023"
+    ],
+    "types": [
+      "node"
+    ],
     "strict": true,
     "noUncheckedIndexedAccess": false,
     "noImplicitOverride": true,
@@ -17,5 +21,7 @@
     "isolatedModules": true,
     "noEmit": true
   },
-  "include": ["scripts/**/*.ts"]
+  "include": [
+    "src/**/*.ts"
+  ]
 }

@@ -1,6 +1,6 @@
 # Commit Squasher — Implementation Plan (0003)
 
-New script `scripts/commit-squash.ts`: squash and reorder commits, running
+New script `src/commit-squash.ts`: squash and reorder commits, running
 between splitter and writer. The agent proposes one plan per range — an
 ordered, disjoint cover of input commit SHAs; the script rebuilds history with
 `git commit-tree` plumbing. Also wired into `commit-rebase.ts` as the middle
@@ -12,7 +12,7 @@ Supersedes nothing; extends the 0002 pipeline.
 
 | # | Decision | Value |
 | --- | --- | --- |
-| Q1 | Integration | standalone `scripts/commit-squash.ts` AND wired into `commit-rebase.ts` as middle stage, in-process |
+| Q1 | Integration | standalone `src/commit-squash.ts` AND wired into `commit-rebase.ts` as middle stage, in-process |
 | Q2 | Input | same range CLI `--model <pattern> [--thinking <level>] <START> [END]`; acts on checked-out branch; wrapper passes split branch explicitly via `opts.range`-style handoff |
 | Q3 | Primitive | one plan per range = ordered final commit list (squash groups); no separate reorder/squash passes |
 | Q4 | Granularity | ONE pi call for the whole range (global view needed); repair loop max 3 rounds, abort exit 1 |
@@ -23,7 +23,7 @@ Supersedes nothing; extends the 0002 pipeline.
 | Q9 | Plan shape | `{"commits": [["a","b"],["c"]]}` — SHA arrays only; no rationale field |
 | Q10 | Agent input | per commit: SHA, message, name-status table (renames as pairs), **full `git show` diff, always** |
 | Q12 | Rename safety | group containing only one side of a rename pair → invalid → repair round (same rule as splitter) |
-| Q13 | Layout | `scripts/lib/squash.ts` (parse plan + validate); orchestrator exports `runSquash(opts)` for wrapper use |
+| Q13 | Layout | `src/lib/squash.ts` (parse plan + validate); orchestrator exports `runSquash(opts)` for wrapper use |
 | Q14 | Single-commit range | skip pi entirely; still rebuild + print report (uniform flow) |
 | Q15 | Plan doc | `docs/prompts/0003_implementation.md` |
 | Q16 | `-v` | dropped from squash CLI (diffs always on) |
@@ -43,12 +43,12 @@ Assumptions (recorded, not asked):
 ## Files
 
 ```text
-scripts/commit-squash.ts            # orchestrator (new): preflight, pi call, rebuild, report
-scripts/lib/squash.ts               # plan parse + validation (new)
-scripts/commit-rebase.ts            # wrapper: insert squash stage between splitter and writer
-scripts/lib/branch-cleanup.ts       # add squash/ to deletion patterns
-scripts/lib/e2e.test.ts             # squash e2e cases
-scripts/lib/squash.test.ts          # unit tests for plan parse/validation (new)
+src/commit-squash.ts            # orchestrator (new): preflight, pi call, rebuild, report
+src/lib/squash.ts               # plan parse + validation (new)
+src/commit-rebase.ts            # wrapper: insert squash stage between splitter and writer
+src/lib/branch-cleanup.ts       # add squash/ to deletion patterns
+src/lib/e2e.test.ts             # squash e2e cases
+src/lib/squash.test.ts          # unit tests for plan parse/validation (new)
 system-prompts/commit-squash.md     # agent prompt (new)
 docs/commit-scripts.md              # document squash + 3-stage wrapper
 README.md                           # command table + CLI example
@@ -65,7 +65,7 @@ No `-v`. Range semantics identical to siblings: START inclusive; two args →
 `START^..END`; single hash → `SHA^..HEAD`; root START → parentless base; merge
 in range → exit 1 `linear history required`; empty range → exit 1.
 
-## `scripts/lib/squash.ts`
+## `src/lib/squash.ts`
 
 ```ts
 export interface SquashPlan { commits: string[][] }          // ordered groups of input SHAs
@@ -88,7 +88,7 @@ Validation rules (each an error string fed to the repair loop):
    in the range, both must land in one group).
 4. Groups are non-empty arrays of known SHAs.
 
-## Orchestrator `scripts/commit-squash.ts`
+## Orchestrator `src/commit-squash.ts`
 
 ```ts
 export interface SquashOpts { model: string; thinking?: string; range: Range; branch?: string }

@@ -17,8 +17,8 @@
 // exactly one gitmoji and never duplicates one.
 //
 // Usage:
-//   node scripts/gitmoji-insert.ts <COMMIT_SHA> < message.txt   # files from git
-//   node scripts/gitmoji-insert.ts --files a.ts,docs/x.md --header "feat: x"
+//   node src/gitmoji-insert.ts <COMMIT_SHA> < message.txt   # files from git
+//   node src/gitmoji-insert.ts --files a.ts,docs/x.md --header "feat: x"
 // Exit 0 = message with gitmoji on stdout. Exit 1 = usage/git error.
 
 import { readFileSync } from 'node:fs';
@@ -47,7 +47,7 @@ const TYPE_DEFAULTS: Record<string, string> = {
 };
 
 // Minimum total score for a scored pick; below it the type default wins.
-// Tuned so one weak clue alone (a bare `scripts/` path, a `*.json` file, an
+// Tuned so one weak clue alone (a bare `src/` path, a `*.json` file, an
 // "add ..." subject) cannot beat the default.
 export const GITMOJI_THRESHOLD = 5;
 
@@ -71,7 +71,7 @@ type Rule = {
 };
 
 // One scored table. Order = tie-break rank, strongest/most specific first;
-// generic catch-alls last. `hammer` (scripts/bin) is a weak contributor, not a
+// generic catch-alls last. `hammer` (src/bin) is a weak contributor, not a
 // gate: a diff that also changes docs/tests accumulates their score too.
 const RULES: Rule[] = [
   { code: 'see_no_evil', path: 8, text: 0, pathRe: /(^|\/)\.gitignore$/ },

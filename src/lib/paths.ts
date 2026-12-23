@@ -1,6 +1,6 @@
 // Package asset resolution. Assets (system prompts, commitlint config) ship
 // with the package and must resolve regardless of cwd or install layout:
-//   - dev:  scripts/lib/paths.ts -> repo root is ../../.. of this file
+//   - dev:  src/lib/paths.ts -> repo root is ../../.. of this file
 //   - dist: dist/lib/paths.js   -> package root is ../../.. of this file
 // Both layouts have the package root three levels above `lib/`, so one
 // relative walk works for source and build. `packageRoot` is computed from
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { CodedError } from './git.ts';
 
 // packageRoot: directory holding package.json (repo root in dev, package root
-// when installed). `lib/` sits directly below `scripts/` (dev) or `dist/` (dist),
+// when installed). `lib/` sits directly below `src/` (dev) or `dist/` (dist),
 // both one level under the package root.
 export function packageRoot(): string {
   const here = dirname(fileURLToPath(import.meta.url)); // .../<root>/(scripts|dist)/lib

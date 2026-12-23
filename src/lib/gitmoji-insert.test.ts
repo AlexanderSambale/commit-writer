@@ -13,11 +13,11 @@ test('insertGitmoji leaves a colonless header alone for the linter to reject', (
 });
 
 test('path clue alone picks the matching gitmoji', () => {
-  assert.equal(pickGitmoji('feat', false, ['scripts/tool.ts'], 'feat: add tool'), 'hammer');
+  assert.equal(pickGitmoji('feat', false, ['src/tool.ts'], 'feat: add tool'), 'hammer');
 });
 
 test('message regex clue wins over a weak path clue', () => {
-  const files = ['scripts/gen.ts', 'docs/x.md', 'scripts/a.test.ts'];
+  const files = ['src/gen.ts', 'docs/x.md', 'src/a.test.ts'];
   assert.equal(pickGitmoji('feat', false, files, 'docs: describe the script'), 'memo');
   assert.equal(pickGitmoji('feat', false, files, 'test: cover the generator'), 'white_check_mark');
 });
@@ -38,19 +38,19 @@ test('existing gitmoji is kept only when it clears the threshold', () => {
 });
 
 test('revert and breaking overrides beat all scoring', () => {
-  assert.equal(pickGitmoji('revert', false, ['scripts/a.ts'], 'revert: x'), 'rewind');
-  assert.equal(pickGitmoji('feat', true, ['scripts/a.ts'], 'feat!: x'), 'boom');
+  assert.equal(pickGitmoji('revert', false, ['src/a.ts'], 'revert: x'), 'rewind');
+  assert.equal(pickGitmoji('feat', true, ['src/a.ts'], 'feat!: x'), 'boom');
 });
 
 test('mixed diff: tests + scripts picks tests (stronger clue), not hammer', () => {
   assert.equal(
-    pickGitmoji('refactor', false, ['scripts/a.ts', 'scripts/a.test.ts'], 'refactor: tidy'),
+    pickGitmoji('refactor', false, ['src/a.ts', 'src/a.test.ts'], 'refactor: tidy'),
     'white_check_mark',
   );
 });
 
 test('explainGitmoji ranks the scored candidates, best first', () => {
-  const files = ['scripts/gen.ts', 'docs/x.md', 'scripts/a.test.ts'];
+  const files = ['src/gen.ts', 'docs/x.md', 'src/a.test.ts'];
   const c = explainGitmoji('feat', false, files, 'docs: describe the script');
   assert.equal(c.reason, 'scored');
   assert.deepEqual(c.candidates.map((x) => x.code), ['memo', 'white_check_mark', 'hammer']);
@@ -74,7 +74,7 @@ test('explainGitmoji pads the scoreboard with unscored candidates at score 0', (
 });
 
 test('explainGitmoji reports overrides and defaults', () => {
-  const revert = explainGitmoji('revert', false, ['scripts/a.ts'], 'revert: x');
+  const revert = explainGitmoji('revert', false, ['src/a.ts'], 'revert: x');
   assert.equal(revert.code, 'rewind');
   assert.equal(revert.reason, 'override');
   const plain = explainGitmoji('feat', false, ['src/a.ts'], 'feat: add thing');
@@ -84,7 +84,7 @@ test('explainGitmoji reports overrides and defaults', () => {
   assert.equal(plain.candidates[0].code, 'sparkles', 'default is named first');
   assert.ok(plain.candidates.every((x) => x.score === 0));
   // a sub-threshold score is still reported, so the near-miss is visible
-  const weak = explainGitmoji('feat', false, ['scripts/a.ts'], 'feat: add thing');
+  const weak = explainGitmoji('feat', false, ['src/a.ts'], 'feat: add thing');
   assert.equal(weak.reason, 'default', 'sub-threshold score does not win');
   assert.equal(weak.candidates[0].code, 'sparkles', 'chosen default is first');
   assert.deepEqual(weak.candidates[1], { code: 'hammer', score: 3 });
@@ -99,7 +99,7 @@ test('explainGitmoji marks a kept existing code as existing', () => {
 
 test('insertGitmoji emits the choice to onChoice when given', () => {
   const seen: string[] = [];
-  insertGitmoji('feat: add test coverage', ['scripts/a.test.ts'],
+  insertGitmoji('feat: add test coverage', ['src/a.test.ts'],
     (c) => seen.push(c.code));
   assert.deepEqual(seen, ['white_check_mark']);
 });

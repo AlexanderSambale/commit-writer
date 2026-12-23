@@ -1,6 +1,6 @@
 // commitlint rules: conventional type, gitmoji header shape, body line length,
 // and: a `!` breaking marker requires a BREAKING CHANGE: footer.
-// scripts/gitmoji-insert.ts inserts the code by rules; the `gitmoji-shape` rule
+// src/gitmoji-insert.ts inserts the code by rules; the `gitmoji-shape` rule
 // here is what the repair loop sees when a header is missing or malformed.
 // Note: commitlint v21 ignores object-form parserPreset.headerPattern, so the
 // shape is enforced as an explicit rule, not via the parser.
@@ -77,8 +77,8 @@ export default {
           return [
             false,
             `header must read "type(scope)?: :gitmoji: subject" — exactly one :code: `
-              + `between the colon and the subject, e.g. "feat(auth): :sparkles: Add login"; `
-              + `got: ${JSON.stringify(header)}`,
+            + `between the colon and the subject, e.g. "feat(auth): :sparkles: Add login"; `
+            + `got: ${JSON.stringify(header)}`,
           ];
         },
         'subject-capital': (parsed: ParsedCommit): [boolean, string] => {
@@ -86,7 +86,7 @@ export default {
           return [
             false,
             'subject must start with a capital letter (first word after the gitmoji), '
-              + `e.g. "feat(auth): :sparkles: Add login"; got: ${JSON.stringify(String(parsed.header ?? '').trim())}`,
+            + `e.g. "feat(auth): :sparkles: Add login"; got: ${JSON.stringify(String(parsed.header ?? '').trim())}`,
           ];
         },
         'breaking-requires-footer': (parsed: ParsedCommit): [boolean, string] => {
@@ -95,7 +95,7 @@ export default {
           return [
             false,
             'header has ! (breaking change) but no BREAKING CHANGE: footer; '
-              + 'add a footer block after a blank line: "BREAKING CHANGE: <what breaks and how>"',
+            + 'add a footer block after a blank line: "BREAKING CHANGE: <what breaks and how>"',
           ];
         },
       },

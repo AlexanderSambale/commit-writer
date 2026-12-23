@@ -124,7 +124,7 @@ test('unitsFromChanges pairs a rename into one unit', () => {
 test('bucketOf isolates markdown files', () => {
   assert.equal(bucketOf('README.md'), 'md');
   assert.equal(bucketOf('docs/a.MD'), 'md');
-  assert.equal(bucketOf('scripts/x.ts'), 'other');
+  assert.equal(bucketOf('src/x.ts'), 'other');
 });
 
 test('bucketsOf a rename spanning buckets lists both', () => {

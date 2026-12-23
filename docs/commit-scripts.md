@@ -30,7 +30,7 @@ commit-rebase     branch-cleanup  gitmoji-insert
 The binaries resolve their assets (system prompts, commitlint config) from
 the installed package, so they work from any git repo regardless of cwd.
 
-## What's in `scripts/`
+## What's in `src/`
 
 | File | Role | Run as |
 |---|---|---|
@@ -135,7 +135,7 @@ type(scope)?: :gitmoji: subject
 | 4 | weighted score: changed paths + message regexes | highest total ≥ `GITMOJI_THRESHOLD` (5) |
 | 5 | type default | `feat`→`sparkles`, `fix`→`bug`, `docs`→`memo`, `style`→`art`, `refactor`→`recycle`, `perf`→`zap`, `test`→`white_check_mark`, `build`→`package`, `ci`→`green_heart`, `chore`→`wrench` |
 
-Scored signals accumulate — a diff touching `scripts/` + docs + tests adds all
+Scored signals accumulate — a diff touching `src/` + docs + tests adds all
 three scores, so no single directory owns the result. Within `THRESHOLD_MARGIN`
 (2) of the top, table order breaks ties; generic catch-alls (`:wrench:` on any
 config file) rank last. Below the threshold the type default wins.
@@ -158,13 +158,13 @@ commit to stderr (see Range semantics).
 | `*.d.ts`, `types/` | `:label:` | 6 | `type`, `typing`, `type definition` (5) |
 | `tests/`, `*.test.*`, `*.spec.*`, `test_*.py` | `:white_check_mark:` | 7 | `test`, `spec`, `coverage`, `assert` (6) |
 | `*.md`, `docs/`, `README` | `:memo:` | 6 | `doc`, `documentation`, `readme` (5) |
-| `scripts/`, `bin/` | `:hammer:` | 3 | `script`, `tooling`, `cli`, `bin`, `bootstrap` (4) |
+| `src/`, `bin/` | `:hammer:` | 3 | `script`, `tooling`, `cli`, `bin`, `bootstrap` (4) |
 | — | `:bug:` | 0 | `fix`, `bug`, `crash`, `regression` (6) |
 | — | `:zap:` | 0 | `perf`, `optimize`, `latency`, `speed up`, `faster` (6) |
 | — | `:cleaning:` | 0 | `cleanup`, `tidy`, `lint`, `whitespace`, `dead code` (5) |
 | any config file (`*.json`, `*.yaml`, `*.toml`, `*config*`) | `:wrench:` (wildcard) | 2 | — |
 
-`scripts/` (`:hammer:`) weight 3 and config weight 2 both sit below the
+`src/` (`:hammer:`) weight 3 and config weight 2 both sit below the
 threshold of 5: a mixed diff that merely touches a script or a `*.json` no
 longer gets labeled by that path alone.
 
@@ -385,11 +385,11 @@ text and hands that same text back for the rest of the pipeline (the writer's
 pre-insertion lint, then `gitmoji-insert.ts`).
 
 You normally don't invoke this directly; `commit-writer.ts` runs commitlint
-with `--config scripts/commitlint.config.ts`. To lint a message by hand:
+with `--config src/commitlint.config.ts`. To lint a message by hand:
 
 ```bash
 echo "feat(auth): :sparkles: Add login endpoint" \
-  | npx -y @commitlint/cli@21 --config scripts/commitlint.config.ts
+  | npx -y @commitlint/cli@21 --config src/commitlint.config.ts
 ```
 
 ## Typical workflow
