@@ -1,6 +1,10 @@
 // commitlint gateway. One call per candidate message; no state.
 // `gitmoji: false` sets COMMIT_LINT_NO_GITMOJI=1, which makes
 // scripts/commitlint.config.ts skip only the `gitmoji-shape` rule.
+// The gateway also owns the one repair the writer hands over: a colonless
+// conventional header (`feat add x`) is normalised before linting, so
+// commitlint sees a real header instead of `subject-empty` + `type-empty`.
+// Pure message-shape logic — no git, no generation.
 
 import { run } from './git.ts';
 
@@ -13,6 +17,45 @@ export interface LintOpts {
 
 const DEFAULT_CONFIG = 'scripts/commitlint.config.ts';
 const CLI = ['-y', '@commitlint/cli@21'];
+
+// Conventional types commitlint's type-enum accepts (plus the `revert`
+// special). Kept in sync with scripts/commitlint.config.ts.
+const KNOWN_TYPES = new Set([
+  'feat', 'fix', 'docs', 'style', 'refactor', 'perf', 'test', 'build', 'ci', 'chore', 'revert',
+]);
+
+// Header: type, optional scope, optional !, then the subject.
+const HEADER = /^(\w+)(?:\(([a-z0-9-]+)\))?(!?):\s*(.*)$/;
+// Same header with the colon missing: group 3 is the whitespace that stood in
+// for `:` (e.g. `feat(auth) add login`, `feat add login`, `feat(auth)! add login`).
+const HEADER_NO_COLON = /^(\w+)(?:\(([a-z0-9-]+)\))?(!?)\s+(.*)$/;
+
+// repairHeader: give a colonless conventional header its `:` back. Only a known
+// type is repaired — a prose line that happens to start with a word and a space
+// is left for commitlint to reject. Body is never touched.
+export function repairHeader(message: string): string {
+  const cut = message.indexOf('\n');
+  const header = (cut < 0 ? message : message.slice(0, cut)).trimEnd();
+  const body = cut < 0 ? '' : message.slice(cut);
+  if (HEADER.test(header)) return message;
+  const match = HEADER_NO_COLON.exec(header);
+  if (!match || !KNOWN_TYPES.has(match[1])) return message;
+  const [, type, scope, breakmark, subject] = match;
+  return `${type}${scope ? `(${scope})` : ''}${breakmark}: ${subject}${body}`;
+}
+
+// lintMessage: the writer's handoff to the linter. `emit` receives the message
+// as it was actually handed over (repaired, and the text commitlint echoes);
+// the returned violations are always about that same text.
+export function lintMessage(
+  msg: string,
+  opts: LintOpts,
+  emit?: (candidate: string) => void,
+): LintResult {
+  const candidate = repairHeader(msg);
+  emit?.(candidate);
+  return lintCheck(candidate, opts);
+}
 
 // Commitlint boilerplate that carries no diagnosis: the `found N problems`
 // summary and the help line. Stripped so the repair context (and -v output)
