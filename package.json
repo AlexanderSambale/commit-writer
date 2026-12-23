@@ -8,12 +8,12 @@
     "node": ">=22.6"
   },
   "bin": {
-    "commit-writer": "dist/cli/commit-writer.js",
-    "commit-splitter": "dist/cli/commit-splitter.js",
-    "commit-squash": "dist/cli/commit-squash.js",
-    "commit-rebase": "dist/cli/commit-rebase.js",
-    "branch-cleanup": "dist/cli/branch-cleanup.js",
-    "gitmoji-insert": "dist/cli/gitmoji-insert.js"
+    "commit-writer": "dist/commit-writer.js",
+    "commit-splitter": "dist/commit-splitter.js",
+    "commit-squash": "dist/commit-squash.js",
+    "commit-rebase": "dist/commit-rebase.js",
+    "branch-cleanup": "dist/branch-cleanup.js",
+    "gitmoji-insert": "dist/gitmoji-insert.js"
   },
   "files": [
     "dist",

@@ -16,7 +16,7 @@ import { CodedError } from './git.ts';
 // when installed). `lib/` sits directly below `scripts/` (dev) or `dist/` (dist).
 export function packageRoot(): string {
   const here = dirname(fileURLToPath(import.meta.url)); // .../<root>/(scripts|dist)/lib
-  return resolve(here, '..', '..');
+  return resolve(here, '..', '..', '..');
 }
 
 // assetPath: resolve a package-relative asset, failing fast when missing.
