@@ -15,19 +15,25 @@ export interface FixtureRepo {
   cleanup(): void;
 }
 
-// installScriptFiles: copy the repo-relative files the scripts preflight
-// (system prompts, commitlint config) into the fixture, uncommitted.
+// SCRIPT_FILES: repo-relative files the scripts preflight (system prompts,
+// commitlint config), copied into the fixture uncommitted.
+const SCRIPT_FILES = [
+  'system-prompts/commit-split.md',
+  'system-prompts/commit-squash.md',
+  'system-prompts/commit-rewrite.md',
+  'src/commitlint.config.ts',
+];
+
+// installScriptFiles: copy SCRIPT_FILES into the fixture and write a
+// .gitignore that ignores exactly those paths, so `git add -A` never commits
+// an asset (e.g. src/commitlint.config.ts) into a commit's changed-files list.
 function installScriptFiles(dir: string): void {
   const repoRoot = resolve(import.meta.dirname, '..', '..');
-  for (const rel of [
-    'system-prompts/commit-split.md',
-    'system-prompts/commit-squash.md',
-    'system-prompts/commit-rewrite.md',
-    'src/commitlint.config.ts',
-  ]) {
+  for (const rel of SCRIPT_FILES) {
     mkdirSync(join(dir, rel, '..'), { recursive: true });
     writeFileSync(join(dir, rel), readFileSync(join(repoRoot, rel)));
   }
+  writeFileSync(join(dir, '.gitignore'), `${SCRIPT_FILES.map((f) => `${f}\n`).join('')}`);
 }
 
 const INIT_ENV = {
