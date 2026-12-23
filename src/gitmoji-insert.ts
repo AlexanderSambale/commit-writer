@@ -83,7 +83,7 @@ const RULES: Rule[] = [
   { code: 'pushpin', path: 8, text: 5, pathRe: /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|Cargo\.lock|poetry\.lock|go\.sum|flake\.lock)$/, textRe: /\b(bump|pin|lock|lockfile|upgrade|dependenc(y|ies)|version\s+bump|deps)\b/i },
   { code: 'bricks', path: 8, text: 6, pathRe: /(^|\/)(Dockerfile[\w.-]*|compose\.ya?ml|docker-compose\.ya?ml|flake\.nix)$|\.tf$|(^|\/)(k8s|kubernetes|helm|terraform)\//, textRe: /\b(docker(ize|file|image)?|container|compose|deploy|deployment|infra(structure)?|kubernetes|k8s|helm|terraform)\b/i },
   { code: 'globe_with_meridians', path: 8, text: 6, pathRe: /(^|\/)(i18n|l10n|locales)\/|\.pott?$/, textRe: /\b(i18n|l10n|locale|translations?|translates?|localiz(e|ed|ing|ation))\b/i },
-  { code: 'label', path: 6, text: 5, pathRe: /\.d\.ts$|(^|\/)types\//, textRe: /\b(types?|typings?|type\s+definitions?)\b/ },
+  { code: 'label', path: 6, text: 4, pathRe: /\.d\.ts$|(^|\/)types\//, textRe: /\b(types?|typings?|type\s+definitions?)\b/ },
   { code: 'white_check_mark', path: 7, text: 6, pathRe: /(^|\/)(__tests__|tests?)\/|\.(test|spec)\.[cm]?[jt]sx?$|_test\.py$|(^|\/)test_[\w]+\.py$/, textRe: /\b(test|tests|testing|unit\s+test|spec|specs|coverage|assert(ion)?s?)\b/i },
   { code: 'memo', path: 6, text: 5, pathRe: /\.mdx?$|(^|\/)docs?\/|(^|\/)README/i, textRe: /\b(docs?|documentation|readme|document(ed|ing)?)\b/i },
   { code: 'hammer', path: 3, text: 4, pathRe: /(^|\/)(scripts|bin)\//i, textRe: /\b(script|scripts|tooling|tool|cli|bin|bootstrap)\b/i },
