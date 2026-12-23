@@ -97,14 +97,23 @@ function generateMessage(
 // reportChoice: -v diagnostic — the chosen gitmoji plus the top-3 scoreboard,
 // so a surprising pick can be traced to its signal. The winner is marked with
 // '*' because a near-tie inside THRESHOLD_MARGIN can outrank a higher score.
-// The board is already SCOREBOARD_SIZE long (padded with unscored codes at
-// score 0), so no slicing here.
+// On `default` the board is padded with unscored codes at score 0, so only
+// scored near-misses are listed: a zero is a sentinel, not a measurement, and
+// printing it beside a real score reads as a ranking that never happened.
+const INVISIBLE = '__invisible__';
+
 function reportChoice(hash: string): (c: GitmojiChoice) => void {
   return (choice) => {
-    const top = choice.candidates
-      .map((c, i) => `${i === 0 ? '*' : ''}:${c.code}: ${c.score}`).join(', ');
+    const scored = choice.candidates.filter((c) => c.score > 0);
+    const shown = choice.reason === 'default' ? scored : choice.candidates;
+    const top = shown
+      .map((c, i) => `${i === 0 && c.code === choice.code ? '*' : ''}:${c.code}: ${c.score}`)
+      .join(', ');
+    const suffix = choice.reason === 'default'
+      ? ` — no candidate cleared threshold; scored: ${top || 'none'}`
+      : ` — ${top}`;
     process.stderr.write(`${NAME}: ${hash} gitmoji :${choice.code}: (${choice.reason})`
-      + ` — ${top}\n`);
+      + `${suffix}\n`);
   };
 }
 
