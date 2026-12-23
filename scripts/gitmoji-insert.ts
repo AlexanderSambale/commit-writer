@@ -21,24 +21,6 @@
 //   node scripts/gitmoji-insert.ts --files a.ts,docs/x.md --header "feat: x"
 // Exit 0 = message with gitmoji on stdout. Exit 1 = usage/git error.
 
-declare const process: {
-  argv: string[];
-  env: Record<string, string | undefined>;
-  stdout: { write(s: string): void };
-  stderr: { write(s: string): void };
-  exit(code?: number): never;
-};
-declare module 'node:fs' {
-  export function readFileSync(fd: number, encoding: 'utf8'): string;
-}
-declare module 'node:child_process' {
-  export function spawnSync(
-    command: string,
-    args: readonly string[],
-    options?: { encoding?: 'utf8' },
-  ): { status: number | null; stdout: string; stderr: string };
-}
-
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
@@ -318,6 +300,6 @@ function main(): void {
   process.stdout.write(`${insertGitmoji(message.trimEnd(), files)}\n`);
 }
 
-const USAGE = 'usage: gitmoji-insert.ts <COMMIT_SHA> < message.txt | --files a,b --header "type: subject"';
+const USAGE = 'usage: gitmoji-insert <COMMIT_SHA> < message.txt | --files a,b --header "type: subject"';
 
-if (process.argv[1]?.endsWith('gitmoji-insert.ts')) main();
+if (process.argv[1]?.endsWith('gitmoji-insert.ts') || process.argv[1]?.endsWith('gitmoji-insert.js')) main();
