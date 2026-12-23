@@ -20,6 +20,7 @@ import type { GitmojiChoice } from './gitmoji-insert.ts';
 import { parseArgs, usageLine } from './lib/args.ts';
 import {
   CodedError, changedFiles, commitTree, git, hasCommand, identityOf, repoRoot, treeDiffEmpty,
+  treeOf,
 } from './lib/git.ts';
 import { lintCheck, lintToolAvailable } from './lib/lint.ts';
 import { repairLoop, runPi, stripFences } from './lib/generate.ts';
