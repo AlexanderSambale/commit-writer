@@ -72,6 +72,11 @@ agent.)
   `linear history required`.
 - An empty range → `range is empty`.
 
+With `-v` (writer/wrapper), each commit also prints the gitmoji decision to
+stderr: the chosen code, why it won (`override` | `existing` | `scored` |
+`default`), and the top 3 scored candidates with their totals — e.g.
+`commit-writer: <sha> gitmoji :memo: (scored) — :memo: 11, :white_check_mark: 7, :hammer: 7`.
+
 ## The message contract
 
 Every rebuilt header must match:
