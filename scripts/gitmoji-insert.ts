@@ -220,7 +220,12 @@ function reasonOf(
 
 // insertGitmoji: rewrite one message's header, body untouched. An unparseable
 // header is returned as-is so commitlint (not this step) reports the shape error.
-export function insertGitmoji(message: string, files: string[]): string {
+// `onChoice` (optional) receives the scoring decision for -v diagnostics.
+export function insertGitmoji(
+  message: string,
+  files: string[],
+  onChoice?: (choice: GitmojiChoice) => void,
+): string {
   const cut = message.indexOf('\n');
   const header = (cut < 0 ? message : message.slice(0, cut)).trimEnd();
   const body = cut < 0 ? '' : message.slice(cut);
