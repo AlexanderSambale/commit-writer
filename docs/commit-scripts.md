@@ -346,6 +346,16 @@ text handed to the repair loop: the `--- input ---` echo block, the
 `found N problems, M warnings` summary, and the `Get help:` line. Only the rule
 violation lines survive.
 
+`lib/lint.ts`'s `repairHeader` normalises the message the writer hands over:
+a colonless header (`feat add login`, `feat(auth) add login`,
+`feat(auth)! add login`) gets its `:` inserted before commitlint parses it, so
+commitlint reports real violations instead of `subject-empty` + `type-empty`
+(the colonless header parses as one empty type and an empty subject). Only a
+known conventional type is repaired; a prose line is left alone so commitlint
+rejects it, and the body is never touched. `lintMessage` lints the repaired
+text and hands that same text back for the rest of the pipeline (the writer's
+pre-insertion lint, then `gitmoji-insert.ts`).
+
 You normally don't invoke this directly; `commit-writer.ts` runs commitlint
 with `--config scripts/commitlint.config.ts`. To lint a message by hand:
 
