@@ -249,7 +249,7 @@ test('writer repair loop excludes gitmoji on the pre-insertion lint', () => {
     assert.equal(r.status, 0, r.stderr);
     const branch = /branch: (\S+)/.exec(r.stdout)![1];
     assert.match(repo.git(['log', '-1', '--format=%s', branch]),
-      /^feat\(script\): :white_check_mark: add the code$/);
+      /^feat\(script\): :white_check_mark: Add the code$/);
   } finally { repo.cleanup(); }
 });
 
@@ -262,7 +262,7 @@ test('writer hands a colonless generation to the linter as a repaired header', (
     assert.equal(r.status, 0, r.stderr);
     const branch = /branch: (\S+)/.exec(r.stdout)![1];
     assert.match(repo.git(['log', '-1', '--format=%s', branch]),
-      /^feat\(script\): :white_check_mark: add the code$/);
+      /^feat\(script\): :white_check_mark: Add the code$/);
   } finally { repo.cleanup(); }
 });
 
@@ -298,7 +298,7 @@ test('writer -v prints the gitmoji choice with the top 3 scored candidates', () 
     const board = /gitmoji :\w+: \(\w+\) — (.+)$/m.exec(r.stderr)?.[1] ?? '';
     assert.equal(board.split(', ').length, 3, 'scoreboard lists 3 candidates');
     // -v also echoes the accepted message to stdout.
-    assert.match(r.stdout, /^feat\(script\): :white_check_mark: add the code$/m);
+    assert.match(r.stdout, /^feat\(script\): :white_check_mark: Add the code$/m);
   } finally { repo.cleanup(); }
 });
 
