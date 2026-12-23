@@ -17,7 +17,7 @@ test('assetPath resolves a shipped system prompt', () => {
 });
 
 test('assetPath resolves the commitlint config', () => {
-  assert.ok(existsSync(assetPath('scripts/commitlint.config.ts')));
+  assert.ok(existsSync(assetPath('src/commitlint.config.ts')));
 });
 
 test('assetText reads an asset as utf8', () => {

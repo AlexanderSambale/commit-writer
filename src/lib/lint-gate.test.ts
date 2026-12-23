@@ -10,7 +10,7 @@ import { filterLintErrors } from './lint.ts';
 function commitlint(msg: string, env: Record<string, string> = {}) {
   return spawnSync(
     'npx',
-    ['-y', '@commitlint/cli@21', '--config', 'scripts/commitlint.config.ts'],
+    ['-y', '@commitlint/cli@21', '--config', 'src/commitlint.config.ts'],
     { input: `${msg}\n`, encoding: 'utf8', env: { ...process.env, ...env }, cwd: process.cwd() },
   );
 }
