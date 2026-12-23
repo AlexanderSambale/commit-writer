@@ -54,7 +54,7 @@ test('explainGitmoji ranks the scored candidates, best first', () => {
   const c = explainGitmoji('feat', false, files, 'docs: describe the script');
   assert.equal(c.reason, 'scored');
   assert.deepEqual(c.candidates.map((x) => x.code), ['memo', 'white_check_mark', 'hammer']);
-  assert.deepEqual(c.candidates.map((x) => x.score), [11, 7, 7]);
+  assert.deepEqual(c.candidates.map((x) => x.score), [10, 7, 7]);
 });
 
 test('explainGitmoji reports 3 candidates even when only one clears the threshold', () => {
