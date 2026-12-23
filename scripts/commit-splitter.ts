@@ -159,7 +159,7 @@ function report(
   }
   if (kept.length) {
     process.stdout.write(`kept commits (message verbatim): ${kept.map((s) => s.slice(0, 7)).join(' ')}\n`);
-    process.stdout.write('note: kept messages may be non-conventional; run commit-writer.ts to normalize\n');
+    process.stdout.write('note: kept messages may be non-conventional; run commit-writer to normalize\n');
   }
   process.stdout.write(`verify: git diff ${endSha}..${branch} (must be empty)\n`);
   process.stdout.write(`review: git log --oneline ${endSha}..${branch}\n`);
