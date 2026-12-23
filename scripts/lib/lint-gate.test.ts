@@ -33,3 +33,19 @@ test('full lint (gitmoji enforced) rejects a missing gitmoji', { skip: !availabl
   const r = commitlint('feat(x): add y', { COMMIT_LINT_NO_GITMOJI: '' });
   assert.notEqual(r.status, 0);
 });
+
+test('breaking-requires-footer rejects ! without a footer', { skip: !available }, () => {
+  const r = commitlint('refactor(x)!: :boom: drop y\n\nbody text');
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout + r.stderr, /breaking-requires-footer/);
+});
+
+test('breaking-requires-footer accepts ! with a footer', { skip: !available }, () => {
+  const r = commitlint('refactor(x)!: :boom: drop y\n\nbody text\n\nBREAKING CHANGE: drops y');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+test('breaking-requires-footer ignores a body bullet', { skip: !available }, () => {
+  const r = commitlint('refactor(x)!: :boom: drop y\n\n- Breaking: drops y');
+  assert.notEqual(r.status, 0);
+});
