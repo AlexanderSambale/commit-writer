@@ -75,10 +75,12 @@ test('explainGitmoji reports overrides and defaults', () => {
   const plain = explainGitmoji('feat', false, ['src/a.ts'], 'feat: add thing');
   assert.equal(plain.code, 'sparkles');
   assert.equal(plain.reason, 'default');
-  assert.equal(plain.candidates.length, 0);
+  assert.equal(plain.candidates.length, 3, 'board is padded with unscored codes');
+  assert.equal(plain.candidates[0].code, 'sparkles', 'default is named first');
+  assert.ok(plain.candidates.every((x) => x.score === 0));
   // a sub-threshold score is still reported, so the near-miss is visible
   const weak = explainGitmoji('feat', false, ['scripts/a.ts'], 'feat: add thing');
-  assert.equal(weak.reason, 'default');
+  assert.equal(weak.reason, 'default', 'sub-threshold score does not win');
   assert.equal(weak.candidates[0].code, 'hammer');
   assert.equal(weak.candidates[0].score, 3);
   assert.equal(weak.candidates.length, 3, 'board always carries 3 candidates');
