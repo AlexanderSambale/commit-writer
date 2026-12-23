@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { insertGitmoji } from './gitmoji-insert.ts';
+import type { GitmojiChoice } from './gitmoji-insert.ts';
 import { parseArgs, usageLine } from './lib/args.ts';
 import {
   CodedError, changedFiles, commitTree, git, hasCommand, identityOf, repoRoot, treeDiffEmpty,
@@ -77,7 +78,7 @@ function generateMessage(
     if (!raw) return { ok: false, errors: `empty generation (round ${round})`, candidate: '' };
     const pre = lintCheck(raw, { gitmoji: false });
     if (!pre.ok) return { ok: false, errors: pre.errors, candidate: raw };
-    const msg = insertGitmoji(raw, files);
+    const msg = insertGitmoji(raw, files, opts.verbose ? reportChoice(hash) : undefined);
     const full = lintCheck(msg, { gitmoji: true });
     if (!full.ok) return { ok: false, errors: full.errors, candidate: raw };
     return { ok: true, value: { msg } };
@@ -85,6 +86,17 @@ function generateMessage(
     process.stderr.write(`${NAME}: ${hash} failed lint (round ${round}/3), retrying\n`);
     if (opts.verbose) process.stderr.write(`${NAME}: ${errors}\n`);
   }).msg;
+}
+
+// reportChoice: -v diagnostic — the chosen gitmoji plus the top-3 scoreboard,
+// so a surprising pick can be traced to its signal.
+function reportChoice(hash: string): (c: GitmojiChoice) => void {
+  return (choice) => {
+    const top = choice.candidates.slice(0, 3)
+      .map((c) => `:${c.code}: ${c.score}`).join(', ');
+    process.stderr.write(`${NAME}: ${hash} gitmoji :${choice.code}: (${choice.reason})`
+      + `${top ? ` — ${top}` : ' — no scored candidates'}\n`);
+  };
 }
 
 function writeContext(path: string, candidate: string, errors: string): string {
