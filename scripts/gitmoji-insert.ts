@@ -133,27 +133,38 @@ export interface ScoredCode {
   score: number;
 }
 
-// ranked: candidates at or above threshold, ordered for display: highest score
-// first, then rule order (wildcards/unknown last), then code name. The first
-// entry is the winner, matching pickGitmoji's decision: candidates within
-// THRESHOLD_MARGIN of the top are near-ties, resolved by rule order, so the
-// displayed list puts the winner first even when a near-tie scored higher.
+// SCOREBOARD_SIZE: candidates reported for -v. The scoreboard is a diagnostic:
+// it always shows this many scored entries (or every entry when fewer exist),
+// including entries under GITMOJI_THRESHOLD, so a near-miss is traceable.
+const SCOREBOARD_SIZE = 3;
+
+// compareForDisplay: highest score first, then rule order (wildcards/unknown
+// last), then code name.
+const compareForDisplay = (a: [string, number], b: [string, number]): number =>
+  b[1] - a[1] || rankOf(a[0]) - rankOf(b[0]) || a[0].localeCompare(b[0]);
+
+// ranked: every scored candidate, ordered for display. The first entry is the
+// winner, matching pickGitmoji's decision: candidates within THRESHOLD_MARGIN of
+// the top are near-ties, resolved by rule order, so the displayed list puts the
+// winner first even when a near-tie scored higher. Threshold filtering is not
+// applied here — callers decide; the winner is undefined only when nothing
+// scored at all.
 export function ranked(scores: Map<string, number>): ScoredCode[] {
-  const entries = [...scores.entries()].filter(([, s]) => s >= GITMOJI_THRESHOLD);
+  const entries = [...scores.entries()];
   if (entries.length === 0) return [];
   const top = Math.max(...entries.map(([, s]) => s));
   const near = entries.filter(([, s]) => top - s <= THRESHOLD_MARGIN);
   const far = entries.filter(([, s]) => top - s > THRESHOLD_MARGIN);
   near.sort((a, b) => rankOf(a[0]) - rankOf(b[0]) || a[0].localeCompare(b[0]));
-  far.sort((a, b) => b[1] - a[1] || rankOf(a[0]) - rankOf(b[0]));
+  far.sort(compareForDisplay);
   const winner = near[0];
-  const rest = [...near.slice(1), ...far]
-    .sort((a, b) => b[1] - a[1] || rankOf(a[0]) - rankOf(b[0]) || a[0].localeCompare(b[0]));
+  const rest = [...near.slice(1), ...far].sort(compareForDisplay);
   return [winner, ...rest].map(([code, score]) => ({ code, score }));
 }
 
-// bestRule: winner of ranked(), kept for pickGitmoji.
-const bestRule = (scores: Map<string, number>): string | undefined => ranked(scores)[0]?.code;
+// bestRule: the scored winner, or undefined when nothing clears the threshold.
+const bestRule = (scores: Map<string, number>): string | undefined =>
+  ranked(scores).find((c) => c.score >= GITMOJI_THRESHOLD)?.code;
 
 // pickGitmoji: resolve the single gitmoji code for one commit (no colons).
 // `message` is the full commit text (subject + body); `existing` is a :code:
@@ -197,8 +208,14 @@ export function explainGitmoji(
   existing?: string,
 ): GitmojiChoice {
   const code = pickGitmoji(type, breaking, files, message, existing);
-  const candidates = ranked(scoreOfWithType(type, message, files));
+  const candidates = scoreboard(scoreOfWithType(type, message, files));
   return { code, reason: reasonOf(type, breaking, code, candidates, existing), candidates };
+}
+
+// scoreboard: the top SCOREBOARD_SIZE candidates for -v, threshold ignored so
+// the report is never a single line when other codes scored something.
+function scoreboard(scores: Map<string, number>): ScoredCode[] {
+  return ranked(scores).slice(0, SCOREBOARD_SIZE);
 }
 
 // scoreOfWithType: scoreOf plus the declared-type bonus, so explain and
