@@ -121,10 +121,12 @@ function rebuild(
     const kept = groups.length === 0 || groups.length === 1;
     const shas: string[] = [];
     if (kept) {
+      if (verbose) process.stderr.write(`${NAME}: skip ${row.sha.slice(0, 7)} (kept as-is)\n`);
       const sha = commitTree(treeOf(row.sha), parent, originalMessage(row.sha), id);
       shas.push(sha);
       parent = sha;
     } else {
+      if (verbose) process.stderr.write(`${NAME}: split ${row.sha.slice(0, 7)} → ${groups.length} commits\n`);
       for (const files of groups) {
         const tree = groupTree(row.sha, parent, files);
         const sha = commitTree(tree, parent, 'wip', id);
@@ -173,7 +175,7 @@ export function runSplitter(opts: SplitterOpts): SplitterResult {
     for (const row of range.parentRows) {
       plans.push(decidePlan(row.sha, changesOf(row.sha), opts, ctxFile));
     }
-    const commits = rebuild(range, plans);
+    const commits = rebuild(range, plans, opts.verbose);
     const first = range.parentRows[0].sha.slice(0, 7);
     const last = endSha.slice(0, 7);
     const branch = `split/${first}-${last}`;
