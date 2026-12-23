@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { repairHeader } from './lint.ts';
+import { lintMessage, repairHeader } from './lint.ts';
 
 test('repairHeader inserts the colon a colonless header is missing', () => {
   assert.equal(repairHeader('feat add thing'), 'feat: add thing');
