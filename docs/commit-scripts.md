@@ -110,6 +110,9 @@ three scores, so no single directory owns the result. Within `THRESHOLD_MARGIN`
 (2) of the top, table order breaks ties; generic catch-alls (`:wrench:` on any
 config file) rank last. Below the threshold the type default wins.
 
+With `-v`, the writer prints the decision and the top 3 scored candidates per
+commit to stderr (see Range semantics).
+
 | paths | gitmoji | path weight | message clues (weight) |
 |---|---|---|---|
 | `.gitignore` | `:see_no_evil:` | 8 | — |
