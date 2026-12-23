@@ -26,7 +26,7 @@ gitmoji** format (`type(scope)?: :gitmoji: subject`).
 | `commitlint.config.ts` | commitlint rules (type enum + header shape + body width + breaking footer) | loaded by `@commitlint/cli` |
 | `lib/git.ts` | Shared git plumbing, process helpers, repo root, identity | imported |
 | `lib/range.ts` | Inclusive range resolution, single-hash, root, merge check | imported |
-| `lib/lint.ts` | commitlint gateway + `COMMIT_LINT_NO_GITMOJI` gate | imported |
+| `lib/lint.ts` | commitlint gateway, header repair, `COMMIT_LINT_NO_GITMOJI` gate | imported |
 | `lib/generate.ts` | pi wrapper, `stripFences`, repair loop | imported |
 | `lib/split.ts` | Split-decision parse + partition validator | imported |
 | `lib/squash.ts` | Squash-plan parse + coverage/rename validator | imported |
