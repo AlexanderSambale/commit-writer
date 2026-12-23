@@ -141,10 +141,15 @@ function replaySuffix(suffix: RangeCommit[], parent: string): string[] {
   return out;
 }
 
-function report(branch: string, endSha: string, pairs: Array<{ original: string; new: string }>): void {
+function report(
+  branch: string,
+  endSha: string,
+  pairs: Array<{ original: string; new: string }>,
+  tipBase: string,
+): void {
   process.stdout.write(`branch: ${branch}\n`);
   for (const p of pairs) process.stdout.write(`  ${p.original} ${p.new}\n`);
-  process.stdout.write(`verify: git diff ${endSha}..${branch} (must be empty)\n`);
+  process.stdout.write(`verify: git diff ${endSha}..${tipBase} (must be empty)\n`);
   process.stdout.write(`review: git log --oneline ${endSha}..${branch}\n`);
 }
 
@@ -177,7 +182,9 @@ export function runWriter(opts: WriterOpts): WriterResult {
     }
     git(['checkout', branch]);
     const pairs = range.parentRows.map((r, i) => ({ original: r.sha, new: newShas[i] }));
-    report(branch, tip, pairs);
+    // the verify line names the rewritten-range tip: with a suffix the branch
+    // tip is the original tail, which differs from END by construction.
+    report(branch, endSha, pairs, newShas[newShas.length - 1]);
     return { branch, commits: pairs };
   } finally {
     rmSync(ctxDir, { recursive: true, force: true });
