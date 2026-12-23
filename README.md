@@ -127,7 +127,10 @@ git reset --hard rewrite/abc1234-def5678
   `gitmoji-insert.ts`, `commitlint.config.ts`.
 - `scripts/lib/` — shared git plumbing, range/args parsing, lint gateway, pi
   wrapper, split partition/pipeline logic, squash plan validation,
-  branch-cleanup selection.
+  branch-cleanup selection, package asset resolution, entrypoint check.
+- `dist/` — compiled output (build artifact); `npm publish` ships this plus
+  `system-prompts/` and the commitlint config.
+- `tsconfig.json` — dev/typecheck config; `tsconfig.build.json` — emit config.
 - `system-prompts/` — appended to the agent (`commit-rewrite.md`,
   `commit-split.md`, `commit-squash.md`). Keep in place.
 - `docs/commit-scripts.md` — detailed reference.
