@@ -56,7 +56,16 @@ test('explainGitmoji ranks the scored candidates, best first', () => {
 test('explainGitmoji reports 3 candidates even when only one clears the threshold', () => {
   const c = explainGitmoji('feat', false, ['code.test.ts', 'README.md'], 'feat(script): add the code');
   assert.equal(c.candidates.length, 3);
-  assert.deepEqual(c.candidates.map((x) => x.code), ['white_check_mark', 'memo', 'hammer']);
+  assert.deepEqual(c.candidates.map((x) => x.code), ['white_check_mark', 'memo', 'sparkles']);
+});
+
+test('explainGitmoji pads the scoreboard with unscored candidates at score 0', () => {
+  const c = explainGitmoji('fix', false, ['src/a.ts'], 'fix: add thing');
+  assert.equal(c.reason, 'default');
+  assert.equal(c.candidates.length, 3);
+  assert.equal(c.candidates[0].code, 'bug');
+  assert.ok(c.candidates.every((x) => x.score === 0));
+  assert.equal(new Set(c.candidates.map((x) => x.code)).size, 3, 'no duplicate codes');
 });
 
 test('explainGitmoji reports overrides and defaults', () => {
@@ -70,7 +79,9 @@ test('explainGitmoji reports overrides and defaults', () => {
   // a sub-threshold score is still reported, so the near-miss is visible
   const weak = explainGitmoji('feat', false, ['scripts/a.ts'], 'feat: add thing');
   assert.equal(weak.reason, 'default');
-  assert.deepEqual(weak.candidates.map((x) => x.code), ['hammer']);
+  assert.equal(weak.candidates[0].code, 'hammer');
+  assert.equal(weak.candidates[0].score, 3);
+  assert.equal(weak.candidates.length, 3, 'board always carries 3 candidates');
 });
 
 test('explainGitmoji marks a kept existing code as existing', () => {
