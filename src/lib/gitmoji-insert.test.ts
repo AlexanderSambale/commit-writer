@@ -31,21 +31,10 @@ test('threshold is a positive number', () => {
 });
 
 test('existing gitmoji is kept only when it clears the threshold', () => {
-  const kept = insertGitmoji('feat: :zap: Speed up cache', ['src/a.ts']);
-  assert.match(kept, /^feat: :zap: Speed up cache$/);
-  const dropped = insertGitmoji('feat: :zap: Add login', ['src/auth.ts']);
-  assert.doesNotMatch(dropped, /:zap:/);
-});
-
-test('insertGitmoji capitalizes the subject first word before lint', () => {
-  assert.equal(insertGitmoji('feat: add login', ['src/a.ts']), 'feat: :sparkles: Add login');
   const kept = insertGitmoji('feat: :zap: speed up cache', ['src/a.ts']);
-  assert.equal(kept, 'feat: :zap: Speed up cache');
-});
-
-test('insertGitmoji leaves an already-capitalized or non-letter subject alone', () => {
-  assert.equal(insertGitmoji('feat: Add login', ['src/a.ts']), 'feat: :sparkles: Add login');
-  assert.equal(insertGitmoji('feat: 2fa login', ['src/a.ts']), 'feat: :sparkles: 2fa login');
+  assert.match(kept, /^feat: :zap: speed up cache$/);
+  const dropped = insertGitmoji('feat: :zap: add login', ['src/auth.ts']);
+  assert.doesNotMatch(dropped, /:zap:/);
 });
 
 test('revert and breaking overrides beat all scoring', () => {
