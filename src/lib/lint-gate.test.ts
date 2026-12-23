@@ -70,3 +70,14 @@ test('breaking-requires-footer ignores a body bullet', { skip: !available }, () 
   const r = commitlint('refactor(x)!: :boom: drop y\n\n- Breaking: drops y');
   assert.notEqual(r.status, 0);
 });
+
+test('subject-capital rejects a lowercase first word', { skip: !available }, () => {
+  const r = commitlint('feat(x): :sparkles: add y');
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout + r.stderr, /subject-capital/);
+});
+
+test('subject-capital accepts a capitalized first word', { skip: !available }, () => {
+  const r = commitlint('feat(x): :sparkles: Add y');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
