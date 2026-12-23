@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 
+import { filterLintErrors } from './lint.ts'
+
 function commitlint(msg: string, env: Record<string, string> = {}) {
   return spawnSync(
     'npx',
