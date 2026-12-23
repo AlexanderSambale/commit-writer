@@ -74,11 +74,13 @@ agent.)
 
 With `-v` (writer/wrapper), each commit also prints the gitmoji decision to
 stderr: the chosen code, why it won (`override` | `existing` | `scored` |
-`default`), and the top 3 scored candidates with their totals — e.g.
+`default`), and 3 candidates with their totals — e.g.
 `commit-writer: <sha> gitmoji :memo: (scored) — *:memo: 11, :white_check_mark: 7, :hammer: 7`.
 The `*` marks the chosen winner; a near-tie inside `THRESHOLD_MARGIN` can
 outrank a higher score by rule order, so the winner is first, not necessarily
-the max score.
+the max score. The board always carries 3 entries: the chosen code first, then
+the next-highest scores (threshold ignored, so a near-miss is visible), then
+unscored rule codes padded at score `0`.
 
 ## The message contract
 
@@ -113,7 +115,7 @@ three scores, so no single directory owns the result. Within `THRESHOLD_MARGIN`
 (2) of the top, table order breaks ties; generic catch-alls (`:wrench:` on any
 config file) rank last. Below the threshold the type default wins.
 
-With `-v`, the writer prints the decision and the top 3 scored candidates per
+With `-v`, the writer prints the decision and 3 scored candidates per
 commit to stderr (see Range semantics).
 
 | paths | gitmoji | path weight | message clues (weight) |
