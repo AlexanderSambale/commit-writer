@@ -82,6 +82,11 @@ the max score. The board always carries 3 entries: the chosen code first, then
 the next-highest scores (threshold ignored, so a near-miss is visible), then
 unscored rule codes padded at score `0`.
 
+On `default` the zero padding is dropped (`score 0` is a sentinel, not a
+measurement, so it must not read as a ranking): only scored near-misses are
+named — `gitmoji :sparkles: (default) — no candidate cleared threshold; scored:
+:hammer: 3`, or `scored: none` when nothing in the rule table matched.
+
 ## The message contract
 
 Every rebuilt header must match:
