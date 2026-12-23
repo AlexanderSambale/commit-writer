@@ -313,6 +313,10 @@ node scripts/gitmoji-insert.ts --files src/i18n/en.json --header "feat: add de l
 
 - Exit `0` → message with gitmoji on stdout; body preserved verbatim.
 - Exit `1` → git error; exit `2` → usage.
+- A header whose `:` is missing (`feat add login`, `feat(auth) add login`,
+  `feat(auth)! add login`) gets the colon inserted before parsing, so commitlint
+  sees a real header instead of `subject-empty` + `type-empty`. Only a known
+  type (or `revert`) is repaired; a prose line is left alone.
 - A header it cannot parse is passed through untouched, so commitlint — not
   this script — reports the shape error to the repair loop.
 
@@ -338,6 +342,11 @@ Enforces:
 **`COMMIT_LINT_NO_GITMOJI=1`** disables only the `gitmoji-shape` check (used
 by the writer's pre-insertion lint; `lib/lint.ts` sets it per `lintCheck`
 option). Manual usage is unaffected (env unset).
+
+`lib/lint.ts`'s `filterLintErrors` strips commitlint boilerplate from the error
+text handed to the repair loop: the `--- input ---` echo block, the
+`found N problems, M warnings` summary, and the `Get help:` line. Only the rule
+violation lines survive.
 
 You normally don't invoke this directly; `commit-writer.ts` runs commitlint
 with `--config scripts/commitlint.config.ts`. To lint a message by hand:
