@@ -80,9 +80,10 @@ function generateMessage(
       { prompt: PROMPT, model: opts.model, thinking: opts.thinking, tools: 'read,bash' },
     ));
     if (!raw) return { ok: false, errors: `empty generation (round ${round})`, candidate: '' };
-    const pre = lintCheck(raw, { gitmoji: false });
-    if (!pre.ok) return { ok: false, errors: pre.errors, candidate: raw };
-    const msg = insertGitmoji(raw, files, opts.verbose ? reportChoice(hash) : undefined);
+    let handed = raw;
+    const pre = lintMessage(raw, { gitmoji: false }, (candidate) => { handed = candidate; });
+    if (!pre.ok) return { ok: false, errors: pre.errors, candidate: handed };
+    const msg = insertGitmoji(handed, files, opts.verbose ? reportChoice(hash) : undefined);
     const full = lintCheck(msg, { gitmoji: true });
     if (!full.ok) return { ok: false, errors: full.errors, candidate: raw };
     return { ok: true, value: { msg } };
