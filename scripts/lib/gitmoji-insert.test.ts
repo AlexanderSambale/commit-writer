@@ -46,12 +46,11 @@ test('mixed diff: tests + scripts picks tests (stronger clue), not hammer', () =
 });
 
 test('explainGitmoji ranks the scored candidates, best first', () => {
-  const c = explainGitmoji('feat', false, ['scripts/gen.ts', 'scripts/a.test.ts'], 'feat: add test');
+  const files = ['scripts/gen.ts', 'docs/x.md', 'scripts/a.test.ts'];
+  const c = explainGitmoji('feat', false, files, 'docs: describe the script');
   assert.equal(c.reason, 'scored');
-  assert.equal(c.candidates[0].code, c.code);
-  assert.ok(c.candidates.length >= 2, 'expected a second scored candidate');
-  assert.ok(c.candidates[0].score >= c.candidates[1].score
-    || c.candidates[0].score - c.candidates[1].score <= 2);
+  assert.deepEqual(c.candidates.map((x) => x.code), ['memo', 'white_check_mark', 'hammer']);
+  assert.deepEqual(c.candidates.map((x) => x.score), [11, 7, 7]);
 });
 
 test('explainGitmoji reports overrides and defaults', () => {
