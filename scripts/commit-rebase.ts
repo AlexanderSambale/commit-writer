@@ -13,7 +13,7 @@
 
 import { parseArgs, usageLine } from './lib/args.ts';
 import { CodedError } from './lib/git.ts';
-import { resolveRange, suffixOf } from './lib/range.ts';
+import { rangeFromFirstLast, resolveRange, suffixOf } from './lib/range.ts';
 import { runSplitter } from './commit-splitter.ts';
 import { runWriter } from './commit-writer.ts';
 import type { WriterResult } from './commit-writer.ts';
