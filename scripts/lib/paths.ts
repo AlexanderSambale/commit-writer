@@ -13,10 +13,11 @@ import { fileURLToPath } from 'node:url';
 import { CodedError } from './git.ts';
 
 // packageRoot: directory holding package.json (repo root in dev, package root
-// when installed). `lib/` sits directly below `scripts/` (dev) or `dist/` (dist).
+// when installed). `lib/` sits directly below `scripts/` (dev) or `dist/` (dist),
+// both one level under the package root.
 export function packageRoot(): string {
   const here = dirname(fileURLToPath(import.meta.url)); // .../<root>/(scripts|dist)/lib
-  return resolve(here, '..', '..', '..');
+  return resolve(here, '..', '..');
 }
 
 // assetPath: resolve a package-relative asset, failing fast when missing.
